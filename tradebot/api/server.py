@@ -334,7 +334,7 @@ async def api_close_mt5_position(ticket: int) -> dict[str, Any]:
         (
             p
             for p in orchestrator.mt5_open_positions
-            if int(p.get("ticket") or p.get("identifier") or 0) == int(ticket)
+            if int(p.get("position_id") or p.get("ticket") or p.get("identifier") or 0) == int(ticket)
         ),
         None,
     )

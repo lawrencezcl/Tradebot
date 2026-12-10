@@ -91,14 +91,15 @@ class OrderExecutor:
         floating_pnl = 0.0
         for p in mt5_open_positions:
             sym = str(p.get("symbol") or "")
-            raw_type = str(p.get("type") or p.get("side") or "buy").lower()
+            raw_type = str(p.get("action") or p.get("type") or p.get("side") or "buy").lower()
             side = "sell" if ("sell" in raw_type or raw_type == "1") else "buy"
-            ticket = int(p.get("ticket") or p.get("identifier") or 0)
+            ticket = int(p.get("position_id") or p.get("ticket") or p.get("identifier") or 0)
             vol = float(p.get("volume") or 0.0)
             entry = float(p.get("price_open") or p.get("entry_price") or 0.0)
             q = quotes.get(sym, {})
             cur = float(
-                p.get("price_current")
+                p.get("price_last")
+                or p.get("price_current")
                 or (q.get("bid") if side == "buy" else q.get("ask"))
                 or entry
             )
@@ -303,17 +304,18 @@ class OrderExecutor:
         updates: list[dict[str, Any]] = []
         for p in mt5_open_positions:
             sym = str(p.get("symbol") or "")
-            ticket = int(p.get("ticket") or p.get("identifier") or 0)
+            ticket = int(p.get("position_id") or p.get("ticket") or p.get("identifier") or 0)
             if not sym or ticket <= 0:
                 continue
-            raw_type = str(p.get("type") or p.get("side") or "buy").lower()
+            raw_type = str(p.get("action") or p.get("type") or p.get("side") or "buy").lower()
             side = "sell" if ("sell" in raw_type or raw_type == "1") else "buy"
             entry = float(p.get("price_open") or 0.0)
             sl = float(p.get("sl") or 0.0)
             tp = float(p.get("tp") or 0.0)
             q = quotes.get(sym, {})
             cur = float(
-                p.get("price_current")
+                p.get("price_last")
+                or p.get("price_current")
                 or (q.get("bid") if side == "buy" else q.get("ask"))
                 or 0.0
             )
@@ -416,7 +418,7 @@ class OrderExecutor:
         closed = []
         for p in mt5_open_positions:
             sym = str(p.get("symbol") or "")
-            ticket = int(p.get("ticket") or p.get("identifier") or 0)
+            ticket = int(p.get("position_id") or p.get("ticket") or p.get("identifier") or 0)
             if sym and ticket > 0:
                 res = await self.close_mt5_position(sym, ticket, terminal_info)
                 if res.get("ok"):
