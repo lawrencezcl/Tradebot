@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from tradebot.analytics.ai_analyst import analyze_open_positions, build_ai_market_report
 from tradebot.analytics.quantstats_reporter import generate_quantstats_report
 from tradebot.backtest.vectorbt_engine import (
     ALPHA_FAMILIES,
@@ -92,6 +93,7 @@ class TradingOrchestrator:
         self.macro_df: dict[str, pd.DataFrame] = {}
         self.ticks_cache: dict[str, list[dict[str, Any]]] = {}
         self.mt5_chart_overlays: dict[str, dict[str, float | None]] = {}
+        self._ai_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
         self.backtest_results: dict[str, SymbolBacktestResult] = {}
         self.backtest_params: dict[str, dict[str, Any]] = {}
@@ -1233,6 +1235,165 @@ class TradingOrchestrator:
             "profile": prof.to_dict(),
             "alpha_exploration": explore,
         }
+
+    async def get_ai_analysis(self, symbol: str | None = None, force: bool = False) -> dict[str, Any]:
+        """Run full multi-horizon AI technical analysis (Short M5 + Medium H1, Chart Patterns,
+        Indicator Matrix, Bull/Bear Probabilities, Dual Trade Plans) + Live Open Positions Deep Audit.
+        """
+        sym = (symbol or self.focus_symbol or "USTECz").strip()
+        if sym not in self.quotes and f"{sym}z" in self.quotes:
+            sym = f"{sym}z"
+
+        now = time.time()
+        acct = self.executor.get_account_metrics(
+            self.account_info, self.mt5_open_positions, self.quotes
+        )
+        open_pos = acct["open_mt5_positions"]
+        cache_key = f"{sym}:{len(open_pos)}"
+        cached = self._ai_cache.get(cache_key)
+        if not force and cached and (now - cached[0]) < 8.0:
+            return cached[1]
+
+        async def _load_pair_dfs(target_sym: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+            df_m5 = pd.DataFrame()
+            df_h1 = pd.DataFrame()
+            cur_per = self._effective_period(target_sym)
+            if cur_per == "M5" and target_sym in self.candles_df and len(self.candles_df[target_sym]) >= 60:
+                df_m5 = self.candles_df[target_sym]
+            elif self.mt5.connected:
+                try:
+                    bars = await self.mt5.get_candles(target_sym, period="M5", lookback_hours=48, limit=240)
+                    if bars:
+                        df_m5 = bars_to_dataframe(bars)
+                except Exception:
+                    pass
+
+            if cur_per == "H1" and target_sym in self.candles_df and len(self.candles_df[target_sym]) >= 50:
+                df_h1 = self.candles_df[target_sym]
+            elif self.mt5.connected:
+                try:
+                    bars = await self.mt5.get_candles(target_sym, period="H1", lookback_hours=480, limit=200)
+                    if bars:
+                        df_h1 = bars_to_dataframe(bars)
+                except Exception:
+                    pass
+            return df_m5, df_h1
+
+        df_m5, df_h1 = await _load_pair_dfs(sym)
+        q = self.quotes.get(sym, {})
+        spec = self.mt5.symbol_specs.get(sym, {})
+        digits = int(q.get("digits", spec.get("digits", 2)))
+        mid = float(q.get("mid") or 0.0)
+        unit_usd = await self.mt5.get_usd_unit_value(sym, mid) if mid > 0 else self.mt5.get_cached_usd_unit_value(sym)
+        ov = self.mt5_chart_overlays.get(sym)
+        prof_risk = self.compounder.profile.risk_per_trade_pct
+
+        market_report = await asyncio.to_thread(
+            build_ai_market_report,
+            sym,
+            df_m5,
+            df_h1,
+            digits,
+            acct["mt5_equity"],
+            prof_risk,
+            unit_usd,
+            spec,
+            ov,
+            self.backtest_meta.get(sym),
+            "M5",
+            "H1",
+        )
+
+        # Deep audit every open live MT5 position using fresh M5 + H1 evaluations
+        tf_eval_by_sym: dict[str, dict[str, Any]] = {
+            sym: {
+                "short_term": market_report["short_term"],
+                "medium_term": market_report["medium_term"],
+            }
+        }
+        unit_by_sym: dict[str, float] = {sym: unit_usd}
+        digits_by_sym: dict[str, int] = {sym: digits}
+
+        for p in open_pos:
+            psym = str(p.get("symbol") or "")
+            if not psym or psym in tf_eval_by_sym:
+                continue
+            pm5, ph1 = await _load_pair_dfs(psym)
+            pq = self.quotes.get(psym, {})
+            pspec = self.mt5.symbol_specs.get(psym, {})
+            pdig = int(pq.get("digits", pspec.get("digits", 2)))
+            pmid = float(pq.get("mid") or p.get("current_price") or 0.0)
+            punit = await self.mt5.get_usd_unit_value(psym, pmid) if pmid > 0 else self.mt5.get_cached_usd_unit_value(psym)
+            prep = await asyncio.to_thread(
+                build_ai_market_report,
+                psym,
+                pm5,
+                ph1,
+                pdig,
+                acct["mt5_equity"],
+                prof_risk,
+                punit,
+                pspec,
+                self.mt5_chart_overlays.get(psym),
+                self.backtest_meta.get(psym),
+                "M5",
+                "H1",
+            )
+            tf_eval_by_sym[psym] = {
+                "short_term": prep["short_term"],
+                "medium_term": prep["medium_term"],
+            }
+            unit_by_sym[psym] = punit
+            digits_by_sym[psym] = pdig
+
+        positions_advice = analyze_open_positions(
+            open_positions=open_pos,
+            equity_usd=acct["mt5_equity"],
+            tf_eval_by_sym=tf_eval_by_sym,
+            unit_usd_by_sym=unit_by_sym,
+            digits_by_sym=digits_by_sym,
+        )
+
+        payload = {
+            "ok": True,
+            "market": market_report,
+            "positions_advisor": positions_advice,
+            "mt5_equity": acct["mt5_equity"],
+            "experts_trade_allowed": bool(self.terminal_info.get("experts_trade_allowed", False)),
+        }
+        self._ai_cache[cache_key] = (now, payload)
+        return payload
+
+    async def apply_position_sltp(self, ticket: int, sl: float | None, tp: float | None) -> dict[str, Any]:
+        target = next(
+            (
+                p
+                for p in self.mt5_open_positions
+                if int(p.get("position_id") or p.get("ticket") or p.get("identifier") or 0) == int(ticket)
+            ),
+            None,
+        )
+        if target is None:
+            return {"ok": False, "error": f"MT5 position #{ticket} not found"}
+        if not bool(self.terminal_info.get("experts_trade_allowed", False)):
+            return {
+                "ok": False,
+                "error": "MT5 Algo Trading toolbar button is OFF — enable it in MT5 to modify SL/TP via MCP",
+            }
+        sym = str(target.get("symbol") or "")
+        res = await self.mt5.modify_sl_tp(symbol=sym, position_ticket=int(ticket), sl=sl, tp=tp)
+        if res.get("is_error") or res.get("ok") is False:
+            return {"ok": False, "error": str(res.get("error", res))}
+        self.store.add_agent_log(
+            "TRADE",
+            f"{short_symbol_label(sym)} #{ticket}",
+            f"AI Advisor applied protective SL={sl} / TP={tp} on MT5 #{ticket}",
+            level="trade",
+        )
+        self._ai_cache.clear()
+        await self.job_mt5_account_sync()
+        self._broadcast_state()
+        return {"ok": True, "ticket": ticket, "symbol": sym, "sl": sl, "tp": tp}
 
     def get_dashboard_state(self) -> dict[str, Any]:
         now = datetime.now(timezone.utc)

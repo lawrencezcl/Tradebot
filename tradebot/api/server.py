@@ -97,6 +97,11 @@ class SniperExecuteRequest(BaseModel):
     confirm_live: bool = False
 
 
+class ApplySLTPRequest(BaseModel):
+    sl: float | None = None
+    tp: float | None = None
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index() -> FileResponse:
     idx_file = WEB_DIR / "index.html"
@@ -266,6 +271,19 @@ async def api_candles(symbol: str, period: str | None = None, limit: int = 220) 
     return await orchestrator.get_candles_payload(
         symbol, period=period, limit=max(20, min(limit, 600))
     )
+
+
+@app.get("/api/ai/analysis")
+async def api_ai_analysis(symbol: str | None = None, force: bool = False) -> dict[str, Any]:
+    return await orchestrator.get_ai_analysis(symbol=symbol, force=force)
+
+
+@app.post("/api/ai/positions/{ticket}/apply-sltp")
+async def api_ai_apply_sltp(ticket: int, req: ApplySLTPRequest) -> dict[str, Any]:
+    res = await orchestrator.apply_position_sltp(ticket=ticket, sl=req.sl, tp=req.tp)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Modify SL/TP failed"))
+    return res
 
 
 @app.get("/api/pipeline/health")

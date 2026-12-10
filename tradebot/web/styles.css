@@ -270,6 +270,7 @@ html, body {
 /* ========================================================= */
 .view-section { display: none; flex: 1; }
 body.view-terminal .section-terminal { display: grid; }
+body.view-ai .section-ai { display: block; }
 body.view-blocks .section-blocks { display: block; }
 body.view-arena .section-arena { display: block; }
 body.view-matrix .section-matrix { display: block; }
@@ -892,11 +893,201 @@ body.view-terminal .app-shell {
 /* ========================================================= */
 /* VIEW 2: TRADING BLOCK STUDIO (CLEAN FULL CANVAS)          */
 /* ========================================================= */
-.section-blocks, .section-arena, .section-matrix {
+.section-ai, .section-blocks, .section-arena, .section-matrix {
   padding: 18px 22px 28px;
   max-width: 1480px;
   width: 100%;
   margin: 0 auto;
+}
+
+/* ========================================================= */
+/* VIEW 1.5: AI QUANTITATIVE ANALYST & POSITION ADVISOR      */
+/* ========================================================= */
+.ai-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-brief-card {
+  margin-bottom: 12px;
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+.ai-brief-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ai-narrative {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.ai-prob-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.prob-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.prob-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--mono);
+  margin-bottom: 6px;
+}
+
+.prob-big {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.prob-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--bg-0);
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.pb-bull { background: var(--pos); }
+.pb-neut { background: #334155; }
+.pb-bear { background: var(--neg); }
+
+.levels-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.level-pill {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.ai-plans-grid, .ai-tech-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.plan-levels-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.plan-inv {
+  font-size: 11px;
+  color: var(--text-2);
+  padding: 7px 9px;
+  background: var(--bg-1);
+  border-left: 2px solid var(--gold);
+  border-radius: 4px;
+  margin: 8px 0 10px;
+}
+
+.ai-patterns-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pat-item {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.pat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.pat-name { font-size: 12px; font-weight: 700; color: var(--text); }
+.pat-desc { font-size: 11px; color: var(--text-2); line-height: 1.45; }
+
+.ai-port-banner {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ai-port-banner.HIGH_RISK {
+  border-color: rgba(255, 77, 106, 0.5);
+  background: rgba(255, 77, 106, 0.06);
+}
+.ai-port-banner.HEALTHY {
+  border-color: rgba(0, 214, 143, 0.4);
+  background: rgba(0, 214, 143, 0.05);
+}
+
+.ai-pos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.pos-adv-card {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pos-adv-card.CRITICAL, .pos-adv-card.DANGER {
+  border-color: rgba(255, 77, 106, 0.48);
+}
+.pos-adv-card.HEALTHY {
+  border-color: rgba(0, 214, 143, 0.35);
+}
+
+.pos-adv-reasons {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  padding: 8px 10px;
+  background: var(--bg-1);
+  border-radius: 6px;
+}
+.pos-adv-reasons li::before {
+  content: "• ";
+  color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .ai-prob-grid, .ai-plans-grid, .ai-tech-grid, .ai-pos-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .studio-hdr {

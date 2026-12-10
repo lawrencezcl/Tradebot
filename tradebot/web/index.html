@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GROK QUANT — MT5 Live Trading Terminal</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5.2" />
+  <link rel="stylesheet" href="/static/styles.css?v=5.3" />
   <script src="/static/vendor/lightweight-charts.js"></script>
 </head>
 <body class="view-terminal">
@@ -19,6 +19,7 @@
 
         <nav class="main-nav" id="main-nav">
           <button class="nav-item active" data-view="terminal" data-i18n="nav_terminal">交易终端</button>
+          <button class="nav-item" data-view="ai" data-i18n="nav_ai">AI 分析</button>
           <button class="nav-item" data-view="blocks" data-i18n="nav_blocks">策略节点</button>
           <button class="nav-item" data-view="arena" data-i18n="nav_arena">策略排行</button>
           <button class="nav-item" data-view="matrix" data-i18n="nav_matrix">深度矩阵</button>
@@ -136,7 +137,10 @@
             </div>
             <!-- Tab: AI Rationale + Compact 6-Step Pipeline Strip -->
             <div class="dock-pane" id="dock-pane-rationale">
-              <div id="ai-cot-text" class="cot-clean">正在同步实时分析...</div>
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+                <div id="ai-cot-text" class="cot-clean" style="flex:1;">正在同步实时分析...</div>
+                <button id="btn-open-ai-full" class="btn btn-accent" style="flex-shrink:0;" data-i18n="btn_open_ai_full">完整 AI 深度报告 →</button>
+              </div>
               <div id="mini-pipeline-strip" class="mini-pipe-strip"></div>
             </div>
             <!-- Tab: Execution Logs -->
@@ -254,6 +258,77 @@
         </div>
       </aside>
     </main>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1.5: AI QUANTITATIVE ANALYST & POSITION ADVISOR      -->
+    <!-- ========================================================= -->
+    <section class="view-section section-ai" id="section-ai">
+      <div class="studio-hdr">
+        <div>
+          <h2 class="studio-title"><span data-i18n="ai_title">AI 智能量化分析与持仓诊断</span> · <span id="ai-sym-title" class="accent mono">USTECz</span></h2>
+          <p class="studio-sub" data-i18n="ai_sub">短线 (M5) 与中线 (H1) 多周期技术形态识别、指标矩阵、多空概率、双周期交易计划与现有实盘持仓风控建议</p>
+        </div>
+        <div class="ai-toolbar">
+          <div id="ai-quick-syms" class="tf-group"></div>
+          <button id="btn-ai-refresh" class="btn btn-accent" data-i18n="btn_ai_refresh">刷新深度分析</button>
+        </div>
+      </div>
+
+      <!-- Executive Narrative -->
+      <div class="clean-card ai-brief-card">
+        <div class="ai-brief-top">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="ai-comp-badge" class="tag tag-accent">AI VERDICT</span>
+            <span id="ai-mtf-badge" class="tag tag-neutral">--</span>
+            <span id="ai-champ-badge" class="muted mono" style="font-size:11px;">--</span>
+          </div>
+          <span id="ai-gen-time" class="muted mono" style="font-size:11px;">--</span>
+        </div>
+        <p id="ai-narrative-text" class="ai-narrative">正在拉取 MT5 多周期行情与持仓数据进行深度分析...</p>
+      </div>
+
+      <!-- Row 1: Short-Term / Medium-Term Probabilities & Key S/R Levels -->
+      <div class="ai-prob-grid">
+        <div class="clean-card" id="ai-prob-short"></div>
+        <div class="clean-card" id="ai-prob-med"></div>
+        <div class="clean-card" id="ai-levels-card"></div>
+      </div>
+
+      <!-- Row 2: Dual-Horizon Trade Plans (Short-Term M5 vs Medium-Term H1) -->
+      <div class="ai-plans-grid">
+        <div class="clean-card" id="ai-plan-short"></div>
+        <div class="clean-card" id="ai-plan-med"></div>
+      </div>
+
+      <!-- Row 3: Pattern Recognition & Indicator Matrix -->
+      <div class="ai-tech-grid">
+        <div class="clean-card">
+          <div class="pane-hdr" style="padding:0 0 10px;">
+            <span class="pane-title" data-i18n="ai_patterns_title">各大技术形态与结构识别 (M5 / H1)</span>
+            <span id="ai-pattern-cnt" class="tag tag-neutral">0</span>
+          </div>
+          <div id="ai-patterns-list" class="ai-patterns-list"></div>
+        </div>
+        <div class="clean-card">
+          <div class="pane-hdr" style="padding:0 0 10px;">
+            <span class="pane-title" data-i18n="ai_ind_title">全维度技术指标矩阵 (短线 M5 vs 中线 H1)</span>
+            <span class="muted mono" style="font-size:10.5px;">TA-Lib + Kalman + OFI</span>
+          </div>
+          <div id="ai-indicators-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Live MT5 Open Positions Deep Diagnostic & Actionable Advisor -->
+      <div class="studio-hdr" style="margin-top:18px;margin-bottom:10px;">
+        <div>
+          <h3 class="studio-title" style="font-size:14px;" data-i18n="ai_pos_title">现有实盘持仓深度诊断与操盘建议</h3>
+          <p class="studio-sub" data-i18n="ai_pos_sub">逐笔核查止损完备性、单 ATR 净值敞口、短中线趋势背离，并提供建议保护止损/止盈与一键应用</p>
+        </div>
+        <span id="ai-port-status-tag" class="tag tag-neutral">--</span>
+      </div>
+      <div id="ai-port-banner" class="clean-card ai-port-banner"></div>
+      <div id="ai-pos-cards" class="ai-pos-grid"></div>
+    </section>
 
     <!-- ========================================================= -->
     <!-- VIEW 2: VISUAL TRADING BLOCK STUDIO (CLEAN FULL CANVAS)   -->
@@ -542,6 +617,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=5.1"></script>
+  <script src="/static/app.js?v=5.3"></script>
 </body>
 </html>

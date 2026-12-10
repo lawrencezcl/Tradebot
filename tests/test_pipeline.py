@@ -193,6 +193,65 @@ def test_symbol_tuning_profiles():
     assert abs((d.tp_price - sig["ask"]) - (5.4 * 2.40)) < 0.05
 
 
+def test_ai_analyst_and_position_advisor():
+    import numpy as np
+    import pandas as pd
+    from tradebot.analytics.ai_analyst import analyze_open_positions, build_ai_market_report
+
+    idx = pd.date_range("2026-12-01", periods=120, freq="5min", tz="UTC")
+    base = 26500.0 + np.cumsum(np.sin(np.linspace(0, 12, 120)) * 8.0 + 1.5)
+    df = pd.DataFrame(
+        {
+            "open": base - 3.0,
+            "high": base + 12.0,
+            "low": base - 10.0,
+            "close": base,
+            "volume": np.linspace(100, 300, 120),
+        },
+        index=idx,
+    )
+    rep = build_ai_market_report(
+        symbol="USTECz",
+        df_short=df,
+        df_medium=df,
+        digits=2,
+        equity_usd=780.0,
+        risk_pct=0.015,
+        unit_usd=1.0,
+        symbol_spec={"volume_min": 0.05, "volume_step": 0.01},
+    )
+    comp = rep["composite"]
+    assert abs((comp["bull_prob"] + comp["bear_prob"] + comp["neutral_prob"]) - 100.0) < 0.5
+    assert rep["plans"]["short_term"]["sl_price"] > 0
+    assert rep["plans"]["medium_term"]["tp2_price"] > 0
+    assert len(rep["short_term"]["indicators"]) == 7
+
+    # Audit an open MT5 position with NO stop loss & oversized 1.0 lot
+    adv = analyze_open_positions(
+        open_positions=[
+            {
+                "ticket": 1569185708,
+                "symbol": "USTECz",
+                "side": "buy",
+                "volume": 1.0,
+                "entry_price": float(base[-1]) + 15.0,
+                "current_price": float(base[-1]),
+                "sl_price": 0.0,
+                "tp_price": 0.0,
+                "unrealized_pnl_usd": -15.0,
+            }
+        ],
+        equity_usd=780.0,
+        tf_eval_by_sym={"USTECz": {"short_term": rep["short_term"], "medium_term": rep["medium_term"]}},
+        unit_usd_by_sym={"USTECz": 1.0},
+        digits_by_sym={"USTECz": 2},
+    )
+    assert adv["count"] == 1 and adv["no_sl_count"] == 1
+    assert adv["status"] == "HIGH_RISK"
+    assert adv["positions"][0]["suggested_sl"] < float(base[-1])
+    assert adv["positions"][0]["risk_grade"] in ("DANGER", "CRITICAL")
+
+
 def test_duckdb_store_roundtrip(tmp_path: Path):
     store = DuckDBStore(db_path=tmp_path / "test_tradebot.duckdb")
     store.insert_swarm_signals(

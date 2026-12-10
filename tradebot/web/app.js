@@ -4,9 +4,18 @@
   const I18N = {
     zh: {
       nav_terminal: "交易终端",
+      nav_ai: "AI 分析",
       nav_blocks: "策略节点",
       nav_arena: "策略排行",
       nav_matrix: "深度矩阵",
+      btn_open_ai_full: "完整 AI 深度报告 →",
+      ai_title: "AI 智能量化分析与持仓诊断",
+      ai_sub: "短线 (M5) 与中线 (H1) 多周期技术形态识别、指标矩阵、多空概率、双周期交易计划与现有实盘持仓风控建议",
+      btn_ai_refresh: "刷新深度分析",
+      ai_patterns_title: "各大技术形态与结构识别 (M5 / H1)",
+      ai_ind_title: "全维度技术指标矩阵 (短线 M5 vs 中线 H1)",
+      ai_pos_title: "现有实盘持仓深度诊断与操盘建议",
+      ai_pos_sub: "逐笔核查止损完备性、单 ATR 净值敞口、短中线趋势背离，并提供建议保护止损/止盈与一键应用",
       hdr_equity: "实盘净值",
       hdr_pnl: "浮动盈亏",
       hdr_streak: "连胜乘数",
@@ -103,9 +112,18 @@
     },
     en: {
       nav_terminal: "Terminal",
+      nav_ai: "AI Analyst",
       nav_blocks: "Blocks",
       nav_arena: "Arena",
       nav_matrix: "Matrix",
+      btn_open_ai_full: "Full AI Report →",
+      ai_title: "AI Quant Analyst & Position Advisor",
+      ai_sub: "Short-term (M5) & medium-term (H1) chart patterns, indicator matrix, bull/bear probabilities, dual trade plans & live position risk audit",
+      btn_ai_refresh: "Refresh Analysis",
+      ai_patterns_title: "Detected Chart Patterns & Market Structure (M5 / H1)",
+      ai_ind_title: "Technical Indicator Matrix (M5 Short vs H1 Medium)",
+      ai_pos_title: "Live MT5 Open Positions Deep Audit & Advice",
+      ai_pos_sub: "Checks missing stop-losses, 1-ATR equity risk exposure, MTF trend alignment, and provides one-click suggested SL/TP protection",
       hdr_equity: "Equity",
       hdr_pnl: "Floating PnL",
       hdr_streak: "Streak Mult",
@@ -278,6 +296,7 @@
     const wlf = $("wl-filter");
     if (wlf) wlf.placeholder = T("wl_search_ph");
     if (latestState) applyState(latestState);
+    if (latestAiData) renderAiAnalysis(latestAiData);
   }
 
   // ===== HERO TRADINGVIEW LIGHTWEIGHT CHART =====
@@ -1220,6 +1239,252 @@
       </div>`;
   }
 
+  // ===== VIEW 1.5: AI QUANTITATIVE ANALYST & LIVE POSITION ADVISOR =====
+  let aiSymbol = "";
+  let latestAiData = null;
+
+  async function loadAiAnalysis(sym = null, force = false) {
+    const target = sym || aiSymbol || focusSymbol || "USTECz";
+    aiSymbol = target;
+    const btn = $("btn-ai-refresh");
+    if (btn) btn.textContent = lang === "zh" ? "分析中..." : "Analyzing...";
+    try {
+      const r = await fetch(`/api/ai/analysis?symbol=${encodeURIComponent(target)}&force=${force ? "true" : "false"}`);
+      if (!r.ok) return;
+      latestAiData = await r.json();
+      renderAiAnalysis(latestAiData);
+    } catch (e) {
+      console.error("AI analysis fetch error", e);
+    } finally {
+      if (btn) btn.textContent = T("btn_ai_refresh");
+    }
+  }
+
+  function renderAiAnalysis(data) {
+    if (!data || !data.market) return;
+    const m = data.market;
+    const pa = data.positions_advisor || { positions: [] };
+    const dig = m.digits || 2;
+
+    $("ai-sym-title").textContent = `${m.symbol} · ${fmtPrice(m.price, dig)}`;
+    $("ai-gen-time").textContent = m.generated_at || "--";
+
+    // Quick symbol pills (tuned 3 + any open position symbols + focus)
+    const quickSet = new Set(["USTECz", "XAUUSDz", "BTCUSDz"]);
+    if (focusSymbol) quickSet.add(focusSymbol);
+    (pa.positions || []).forEach((p) => quickSet.add(p.symbol));
+    $("ai-quick-syms").innerHTML = Array.from(quickSet)
+      .map((s) => `<button class="tf-btn ${s === m.symbol ? "active" : ""}" onclick="window.__selectAiSym('${s}')">${s}</button>`)
+      .join("");
+
+    // Executive Briefing
+    const comp = m.composite || {};
+    const bCls = comp.bias === "BULL" ? "tag-pos" : comp.bias === "BEAR" ? "tag-neg" : "tag-neutral";
+    const cb = $("ai-comp-badge");
+    cb.textContent = `${comp.bias} · ${lang === "zh" ? "多" : "Bull"} ${comp.bull_prob}% / ${lang === "zh" ? "空" : "Bear"} ${comp.bear_prob}%`;
+    cb.className = `tag ${bCls}`;
+
+    const mb = $("ai-mtf-badge");
+    mb.textContent = comp.mtf_aligned
+      ? (lang === "zh" ? "短中线方向共振" : "MTF ALIGNED")
+      : (lang === "zh" ? "短中线存在分歧" : "MTF DIVERGENCE");
+    mb.className = `tag ${comp.mtf_aligned ? "tag-pos" : "tag-gold"}`;
+    $("ai-champ-badge").textContent = `${comp.champion_alpha} (${comp.champion_wr}% WR)`;
+    $("ai-narrative-text").textContent = lang === "zh" ? m.narrative.zh : m.narrative.en;
+
+    // Probability Cards helper
+    const renderProbCard = (elId, title, tf) => {
+      const el = $(elId);
+      if (!el || !tf) return;
+      const cls = tf.bias === "BULL" ? "tag-pos" : tf.bias === "BEAR" ? "tag-neg" : "tag-neutral";
+      el.innerHTML = `
+        <div class="prob-head">
+          <span class="pane-title">${title} (${tf.period})</span>
+          <span class="tag ${cls}">${tf.bias} · ${tf.regime === "TRENDING" ? T("regime_trend") : T("regime_range")}</span>
+        </div>
+        <div class="prob-nums">
+          <span class="prob-big pos">${lang === "zh" ? "看多" : "BULL"} ${tf.bull_prob}%</span>
+          <span class="muted">${lang === "zh" ? "震荡" : "NEUT"} ${tf.neutral_prob}%</span>
+          <span class="prob-big neg">${lang === "zh" ? "看空" : "BEAR"} ${tf.bear_prob}%</span>
+        </div>
+        <div class="prob-bar">
+          <div class="pb-bull" style="width:${tf.bull_prob}%"></div>
+          <div class="pb-neut" style="width:${tf.neutral_prob}%"></div>
+          <div class="pb-bear" style="width:${tf.bear_prob}%"></div>
+        </div>
+        <div class="tk-meta-grid" style="margin-bottom:0;">
+          <div class="tm-row"><span>Kalman Z / OFI</span><strong>${tf.kalman_z >= 0 ? "+" : ""}${tf.kalman_z}σ · ${tf.ofi >= 0 ? "+" : ""}${tf.ofi}</strong></div>
+          <div class="tm-row"><span>ADX / KER / CHOP</span><strong>${tf.adx} · ${tf.ker} · ${tf.chop}</strong></div>
+          <div class="tm-row"><span>SuperTrend / RSI(14)</span><strong>${fmtPrice(tf.supertrend, dig)} · ${tf.rsi_14}</strong></div>
+        </div>`;
+    };
+    renderProbCard("ai-prob-short", lang === "zh" ? "短线多空概率" : "Short-Term Probability", m.short_term);
+    renderProbCard("ai-prob-med", lang === "zh" ? "中线多空概率" : "Medium-Term Probability", m.medium_term);
+
+    // Key Levels Card
+    const lv = m.medium_term?.levels?.r1 ? m.medium_term.levels : (m.short_term?.levels || {});
+    $("ai-levels-card").innerHTML = `
+      <div class="prob-head">
+        <span class="pane-title">${lang === "zh" ? "关键支撑 / 阻力与筹码位" : "Key Support / Resistance"}</span>
+        <span class="tag tag-accent">${m.symbol}</span>
+      </div>
+      <div class="levels-list">
+        <div class="level-pill"><span class="neg">R2</span><strong>${lv.r2 ? fmtPrice(lv.r2, dig) : "--"}</strong></div>
+        <div class="level-pill"><span class="neg">R1</span><strong>${lv.r1 ? fmtPrice(lv.r1, dig) : "--"}</strong></div>
+        <div class="level-pill"><span class="accent">Pivot</span><strong>${lv.pivot ? fmtPrice(lv.pivot, dig) : "--"}</strong></div>
+        <div class="level-pill"><span class="warn">POC</span><strong>${lv.poc ? fmtPrice(lv.poc, dig) : "--"}</strong></div>
+        <div class="level-pill"><span class="pos">S1</span><strong>${lv.s1 ? fmtPrice(lv.s1, dig) : "--"}</strong></div>
+        <div class="level-pill"><span class="pos">S2</span><strong>${lv.s2 ? fmtPrice(lv.s2, dig) : "--"}</strong></div>
+      </div>`;
+
+    // Dual Trade Plans (Short-Term M5 vs Medium-Term H1)
+    const renderPlanCard = (elId, title, pl) => {
+      const el = $(elId);
+      if (!el || !pl) return;
+      const isBuy = pl.side === "buy";
+      const actCls = pl.action === "LONG" ? "buy" : pl.action === "SHORT" ? "sell" : "";
+      const confCls = pl.confidence.startsWith("A") ? "tag-pos" : pl.confidence === "B" ? "tag-accent" : "tag-neutral";
+      el.innerHTML = `
+        <div class="prob-head">
+          <span class="pane-title">${title} (${pl.period})</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="tag ${confCls}">${lang === "zh" ? "置信度" : "Grade"} ${pl.confidence}</span>
+            <span class="dir-pill ${actCls}">${pl.action}</span>
+          </div>
+        </div>
+        <div class="tm-row" style="margin-bottom:4px;"><span>${lang === "zh" ? "建议入场区间" : "Entry Zone"}</span><strong class="accent">${pl.entry_zone}</strong></div>
+        <div class="plan-levels-4">
+          <div class="lv-box"><span class="lv-k">SL</span><span class="lv-v neg">${fmtPrice(pl.sl_price, dig)}</span><span class="lv-sub muted">-${fmtUSD(pl.risk_usd)}</span></div>
+          <div class="lv-box"><span class="lv-k">TP1 · BE</span><span class="lv-v accent">${fmtPrice(pl.tp1_price, dig)}</span><span class="lv-sub muted">+${pl.be_trigger_r}R 50%</span></div>
+          <div class="lv-box"><span class="lv-k">TP2</span><span class="lv-v pos">${fmtPrice(pl.tp2_price, dig)}</span><span class="lv-sub muted">+${fmtUSD(pl.reward_usd)}</span></div>
+          <div class="lv-box"><span class="lv-k">TP3</span><span class="lv-v pos">${fmtPrice(pl.tp3_price, dig)}</span><span class="lv-sub muted">Runner</span></div>
+        </div>
+        <div class="tk-meta-grid" style="margin-bottom:0;">
+          <div class="tm-row"><span>${T("tm_lot")}</span><strong>${pl.lot_size} lot</strong></div>
+          <div class="tm-row"><span>${T("tm_rr")}</span><strong class="pos">1:${pl.rr_ratio}</strong></div>
+        </div>
+        <div class="plan-inv">${lang === "zh" ? pl.invalidation_zh : pl.invalidation_en}</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-subtle" style="flex:1;" onclick="window.__openInTerminal('${m.symbol}')">${lang === "zh" ? "切回图表查看" : "Open Chart"}</button>
+          <button class="btn ${isBuy ? "btn-live" : "btn-kill"}" style="flex:1;" onclick="window.__sniperExecute('${m.symbol}', '${pl.side}')">${lang === "zh" ? "按计划风控执行" : "Execute Plan"}</button>
+        </div>`;
+    };
+    renderPlanCard("ai-plan-short", lang === "zh" ? "短线狙击交易计划" : "Short-Term Sniper Plan", m.plans.short_term);
+    renderPlanCard("ai-plan-med", lang === "zh" ? "中线波段交易计划" : "Medium-Term Swing Plan", m.plans.medium_term);
+
+    // Chart Patterns
+    const pats = m.patterns || [];
+    $("ai-pattern-cnt").textContent = String(pats.length);
+    $("ai-patterns-list").innerHTML = pats.length
+      ? pats.map((p) => {
+          const bTag = p.bias === "BULL" ? "tag-pos" : p.bias === "BEAR" ? "tag-neg" : "tag-neutral";
+          return `
+            <div class="pat-item">
+              <div class="pat-top">
+                <span class="pat-name">${lang === "zh" ? p.name_zh : p.name_en}</span>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <span class="tag tag-neutral">${p.tf}</span>
+                  <span class="tag ${bTag}">${p.bias} · ${fmtPrice(p.level, dig)}</span>
+                </div>
+              </div>
+              <div class="pat-desc">${lang === "zh" ? p.detail_zh : p.detail_en}</div>
+            </div>`;
+        }).join("")
+      : `<div class="empty-state">${lang === "zh" ? "当前无显著反转形态，市场按均线结构平稳运行" : "No extreme reversal patterns detected"}</div>`;
+
+    // Technical Indicator Matrix (M5 vs H1)
+    const sInds = m.short_term?.indicators || [];
+    const mInds = m.medium_term?.indicators || [];
+    const sigBadge = (sig) => `<span class="tag ${sig === "BULL" ? "tag-pos" : sig === "BEAR" ? "tag-neg" : "tag-neutral"}">${sig}</span>`;
+    $("ai-indicators-wrap").innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>Indicator</th><th>M5 (${lang === "zh" ? "短线" : "Short"})</th><th></th><th>H1 (${lang === "zh" ? "中线" : "Med"})</th><th></th></tr></thead>
+        <tbody>
+          ${sInds.map((si, idx) => {
+            const mi = mInds[idx] || { value: "--", signal: "NEUTRAL" };
+            return `<tr>
+              <td class="muted">${si.name}</td>
+              <td>${si.value}</td>
+              <td>${sigBadge(si.signal)}</td>
+              <td>${mi.value}</td>
+              <td>${sigBadge(mi.signal)}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`;
+
+    // Live Open MT5 Positions Advisor
+    const pStatus = $("ai-port-status-tag");
+    pStatus.textContent = pa.status || "FLAT";
+    pStatus.className = `tag ${pa.status === "HIGH_RISK" ? "tag-neg" : pa.status === "HEALTHY" ? "tag-pos" : "tag-neutral"}`;
+
+    const banner = $("ai-port-banner");
+    banner.className = `clean-card ai-port-banner ${pa.status || ""}`;
+    banner.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span>${lang === "zh" ? pa.summary_zh : pa.summary_en}</span>
+        <span class="mono muted">${lang === "zh" ? "组合 1-ATR 敞口" : "1-ATR Exposure"}: <strong class="${pa.total_1atr_pct > 4 ? "neg" : "pos"}">${fmtUSD(pa.total_1atr_usd)} (${pa.total_1atr_pct}%)</strong></span>
+      </div>`;
+
+    const pGrid = $("ai-pos-cards");
+    const posList = pa.positions || [];
+    if (!posList.length) {
+      pGrid.innerHTML = `<div class="clean-card empty-state" style="grid-column:1/-1;">${T("empty_pos")}</div>`;
+    } else {
+      pGrid.innerHTML = posList.map((p) => {
+        const gCls = p.risk_grade === "CRITICAL" || p.risk_grade === "DANGER" ? "tag-neg" : p.risk_grade === "HEALTHY" ? "tag-pos" : "tag-gold";
+        const reasons = lang === "zh" ? p.reasons_zh : p.reasons_en;
+        return `
+          <div class="pos-adv-card ${p.risk_grade}">
+            <div class="sc-hdr">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="sc-sym">${p.symbol}</span>
+                <span class="dir-pill ${p.side}">${p.side.toUpperCase()} ${p.volume}</span>
+                <span class="muted mono">#${p.ticket}</span>
+              </div>
+              <span class="tag ${gCls}">${lang === "zh" ? p.action_zh : p.action_en}</span>
+            </div>
+            <div class="tk-meta-grid" style="margin-bottom:0;">
+              <div class="tm-row"><span>${lang === "zh" ? "开仓 / 现价 / 浮盈" : "Entry / Current / PnL"}</span><strong>${p.entry_price} → ${p.current_price} (<span class="${p.unrealized_pnl_usd >= 0 ? "pos" : "neg"}">${fmtUSD(p.unrealized_pnl_usd, true)}</span>)</strong></div>
+              <div class="tm-row"><span>${lang === "zh" ? "持仓健康度 / 1-ATR 波动" : "Health / 1-ATR Swing"}</span><strong>${p.health_score}/100 · <span class="${p.one_atr_pct >= 2.5 ? "neg" : "pos"}">${fmtUSD(p.one_atr_usd)} (${p.one_atr_pct}%)</span></strong></div>
+              <div class="tm-row"><span>${lang === "zh" ? "当前 SL/TP · 周期共振" : "Current SL/TP · MTF"}</span><strong>${p.sl_price || "NONE"} / ${p.tp_price || "NONE"} · M5 ${p.m5_bias} / H1 ${p.h1_bias}</strong></div>
+            </div>
+            <div class="tk-levels" style="margin-bottom:0;">
+              <div class="lv-box"><span class="lv-k">${lang === "zh" ? "建议止损 SL" : "Suggested SL"}</span><span class="lv-v neg">${p.suggested_sl}</span></div>
+              <div class="lv-box"><span class="lv-k">${lang === "zh" ? "建议止盈 TP1" : "Suggested TP1"}</span><span class="lv-v accent">${p.suggested_tp1}</span></div>
+              <div class="lv-box"><span class="lv-k">${lang === "zh" ? "建议止盈 TP2" : "Suggested TP2"}</span><span class="lv-v pos">${p.suggested_tp2}</span></div>
+            </div>
+            <ul class="pos-adv-reasons">${reasons.map((x) => `<li>${x}</li>`).join("")}</ul>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-accent" style="flex:1;" onclick="window.__applyPosSltp(${p.ticket}, ${p.suggested_sl}, ${p.suggested_tp2})">${lang === "zh" ? "一键应用建议 SL/TP" : "Apply Suggested SL/TP"}</button>
+              <button class="btn btn-subtle" onclick="window.__openInTerminal('${p.symbol}')">${lang === "zh" ? "看图" : "Chart"}</button>
+              <button class="btn btn-kill" onclick="window.__closeMt5('${p.ticket}')">${T("btn_close")}</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+  }
+
+  window.__selectAiSym = (sym) => {
+    aiSymbol = sym;
+    loadAiAnalysis(sym, true);
+  };
+
+  window.__applyPosSltp = async (ticket, sl, tp) => {
+    const r = await fetch(`/api/ai/positions/${encodeURIComponent(ticket)}/apply-sltp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sl, tp }),
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      showToast(`MT5 #${ticket} SL=${sl} / TP=${tp} updated`, "pos");
+      await loadAiAnalysis(aiSymbol, true);
+    } else {
+      showToast(d.detail || d.error || "Modify SL/TP rejected (check MT5 Algo Trading)", "err");
+    }
+  };
+
   // ===== GLOBAL ACTIONS =====
   window.__toggleBlock = async (id, enabled) => {
     await fetch("/api/blocks/toggle", {
@@ -1275,6 +1540,7 @@
       b.classList.toggle("active", b.getAttribute("data-view") === v);
     });
     requestAnimationFrame(() => {
+      if (v === "ai") loadAiAnalysis(focusSymbol || aiSymbol || "USTECz", false);
       if (v === "blocks") drawConduits();
       if (v === "matrix" && latestState) renderMatrix(latestState);
       if (v === "terminal" && tvChart && $("tv-chart")) {
@@ -1300,6 +1566,9 @@
         document.querySelectorAll(".dock-pane").forEach((p) => p.classList.toggle("active", p.id === `dock-pane-${key}`));
       });
     });
+
+    $("btn-ai-refresh").addEventListener("click", () => loadAiAnalysis(aiSymbol || focusSymbol, true));
+    $("btn-open-ai-full").addEventListener("click", () => setView("ai"));
 
     $("wl-filter").addEventListener("input", () => { if (latestState) renderWatchlist(latestState); });
     $("btn-lang-toggle").addEventListener("click", () => {
