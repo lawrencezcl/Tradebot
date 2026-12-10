@@ -1,19 +1,21 @@
-# GROK // TRADING SYSTEM (v4.0 Visual Trading Block OS)
+# GROK QUANT (v5.3 Obsidian Pro-Terminal & AI Quant Analyst)
 
-> **纯 MT5 MCP 驱动的 10 模块闭环 AI 量化交易终端 · 5/15/30 秒逐笔精度 · 小账户反马丁复利引擎 · 交互式可视化 Trading Block 战情室**
+> **纯 MT5 MCP 驱动的 10 模块闭环 AI 量化交易终端 · Hyperliquid/Axiom 级极简暗黑三栏设计 · AI 短中线智能分析与实盘持仓深度诊断 · 5/15/30 秒逐笔精度**
 >
-> *A 100% MetaTrader 5 MCP-powered, 10-module closed-loop quantitative trading system featuring an interactive SVG Visual Trading Block node graph, sub-minute tick-bar synthesis (`S5/S15/S30`), Walk-Forward tuned multi-alpha strategies (`XAUUSDz / USTECz / BTCUSDz`), and deterministic small-account compounding risk controls.*
+> *A 100% MetaTrader 5 MCP-powered, 10-module closed-loop institutional trading terminal featuring an above-the-fold Obsidian 3-column cockpit, multi-horizon AI technical & live position advisor (`M5 / H1`), interactive SVG Trading Block Studio, sub-minute tick-bar synthesis (`S5/S15/S30`), and Walk-Forward tuned multi-alpha strategies (`XAUUSDz / USTECz / BTCUSDz`).*
 
 ---
 
 ## 核心特性 Highlights
 
-- **100% 纯 MT5 MCP 实盘数据源与执行**（已彻底移除模拟盘）：直连本地 MetaTrader 5 MCP 服务，自动同步终端已打开图表（`list_open_charts`）及挂载的自定义指标缓冲区（`SuperTrend` / `筹码峰 ChipPeak`），默认以 **`MONITOR`（只读安全监控）** 启动，需二次弹窗确认 + MT5 工具栏算法交易开关开启后才会下发真实订单。
-- **交互式可视化 Trading Block OS（v4.0 战情总控）**：
-  - **蓝图点阵 SVG 节点流水线**：6 大核心节点（`MT5 逐笔数据源` → `多周期共振 & 时段` → `高胜率策略核` → `新闻波动 & 成本盾` → `反马丁复利 & 分批保本` → `MT5 实盘直连路由`）通过发光贝塞尔曲线与实时流动等离子数据包相连，支持直接点击节点开关实时启停模块。
-  - **三视图零延迟切换**：`⚡ 战情总控 (WAR ROOM)` / `🔬 深度量化矩阵 (QUANT MATRIX 12 面板)` / `🏆 策略竞技场 (ALPHA ARENA · nof1 风格)`。
-  - **三大主力 A+ 实盘狙击雷达卡片**：实时输出 `XAUUSDz` / `USTECz` / `BTCUSDz` 的多周期三灯共振（`HTF · M5 · LTF`）、`SL ━━ TP1(+1R 50%锁盈+保本) ━━ TP2` 可视化价格标尺、1/4 凯利精准手数与一键风控开仓。
-  - **完整中英双语切换**（`中文 / EN`）+ 可选赛博 HUD WebAudio 音效。
+- **100% 纯 MT5 MCP 实盘数据源与执行**（已彻底移除模拟盘）：直连本地 MetaTrader 5 MCP 服务，自动同步终端已打开图表（`list_open_charts`）、精确持仓单号（`position_id`）及挂载的自定义指标缓冲区（`SuperTrend` / `筹码峰 ChipPeak`），默认以 **`MONITOR`（只读安全监控）** 启动，需二次弹窗确认 + MT5 工具栏算法交易开关开启后才会下发真实订单。
+- **Obsidian 极简专业五视图终端（v5.3）**：
+  - **`交易终端 (Terminal)`**：首屏 `100vh` 无滚动三栏专业布局——左栏 MT5 监控品种列表（置顶调优三品种）、中央全高 TradingView K 线与筹码分布 + 底部停靠栏（实盘持仓 / AI 决策逻辑 / 执行日志 / 历史成交）、右栏实盘策略计划票面与小账户复利引擎。
+  - **`AI 分析 (AI Analyst)`**：短线（`M5`）与中线（`H1`）多周期形态识别（TA-Lib K 线形态、`BOS/CHoCH`、双顶/双底、流动性扫损、`FVG` 失衡缺口、`TTM Squeeze`）、全维度 7 组指标对比矩阵、校准多空概率条、双周期可执行交易计划，以及 **现有 MT5 实盘持仓逐笔健康度审计（裸奔无止损预警、单 ATR 敞口、建议 SL/TP 一键写入 MT5）**。
+  - **`策略节点 (Blocks)`**：独立全屏点阵蓝图 SVG Trading Block Studio，支持实时启停多周期共振、新闻波动盾与反马丁复利节点。
+  - **`策略排行 (Arena)`**：`nof1.ai` 风格 6 大策略引擎实时胜率/OOS/PF 竞技场 + 三大主力专项调优参数包一键应用。
+  - **`深度矩阵 (Matrix)`**：6×6 实盘胜负矩阵、相关性雷达、六路群体 3D 环面、500ms 流动性深度、优势振荡器与 100 路径蒙特卡洛退出模拟。
+  - **完整中英双语切换**（`中文 / EN`）。
 - **5s / 15s / 30s 毫秒逐笔精度 + 6 家族高胜率指标体系**：
   - 毫秒级 Tick 增量去重合成 `S5 / S15 / S30` K 线及微结构字段（`OFI`、`CVD`、`Tick VWAP`、`Tick Intensity`、`Spread bps`）。
   - 内置 1D 自适应 **Kalman Filter**、**Connors RSI(2/3)**、**KAMA / KER**、**Choppiness Index**、**ATR SuperTrend**、**TTM Squeeze** 与 6 家族 Walk-Forward（60% 样本内 / 40% 样本外）进化实验室。
@@ -143,6 +145,8 @@ NO_PROXY=127.0.0.1,localhost .venv/bin/pytest -v tests/test_pipeline.py
 | `POST` | `/api/control/kill-switch` | 紧急停止开关（立即撤防并可选平掉全部 MT5 实盘持仓） |
 | `POST` | `/api/trade/sniper-execute` | 一键风控实盘狙击开仓（严格校验 `live` 武装、MT5 算法交易开关与确定性风控护卫） |
 | `POST` | `/api/trade/close-mt5/{ticket}` | 通过 MT5 MCP 平掉指定单号的实盘持仓 |
+| `GET` | `/api/ai/analysis` | 获取指定品种短中线（`M5/H1`）AI 形态/指标/多空概率、双周期交易计划与全量实盘持仓诊断建议 |
+| `POST` | `/api/ai/positions/{ticket}/apply-sltp` | 将 AI 建议的保护止损/止盈一键写入真实 MT5 持仓（遵守 MT5 算法交易权限） |
 | `GET` | `/api/pipeline/health` | 10 大模块闭环健康诊断与 MT5 MCP 延迟统计 |
 | `GET` | `/api/quantstats/report` | 查看 QuantStats 生成的完整 HTML 量化绩效报告 |
 
