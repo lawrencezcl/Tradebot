@@ -1,76 +1,85 @@
-# GROK QUANT (v5.3 Obsidian Pro-Terminal & AI Quant Analyst)
+# Tradebot v7.4 — Local-First AI Quant Terminal (Kronos + JEV System-1 + Google Gemini + ICT SMC + MT5 MCP)
 
-> **纯 MT5 MCP 驱动的 10 模块闭环 AI 量化交易终端 · Hyperliquid/Axiom 级极简暗黑三栏设计 · AI 短中线智能分析与实盘持仓深度诊断 · 5/15/30 秒逐笔精度**
+> **单页黑曜石机构级 AI 量化交易终端 · 本地 `Kronos-small`（100 根 × 100 路径实时预测）· TypeSafe AI `JEV` System-1 毫秒级校准去噪 · Google Gemini System-2 深度复核 · 原生 ICT SMC（FVG / OB / BOS / CHoCH / 流动性扫损 / OTE）· 纯 MT5 MCP 实时直连**
 >
-> *A 100% MetaTrader 5 MCP-powered, 10-module closed-loop institutional trading terminal featuring an above-the-fold Obsidian 3-column cockpit, multi-horizon AI technical & live position advisor (`M5 / H1`), interactive SVG Trading Block Studio, sub-minute tick-bar synthesis (`S5/S15/S30`), and Walk-Forward tuned multi-alpha strategies (`XAUUSDz / USTECz / BTCUSDz`).*
+> *A 100% open-source, local-first MetaTrader 5 MCP quant terminal built on a zero-tab One-Page Obsidian cockpit (Axiom × Hyperliquid × nof1 aesthetic): Apple Silicon MPS `Kronos-small` 100-candle × 100-path probabilistic forecasting (~1.9s), TypeSafe AI `JEV` System-1 calibrated noise gate, Google Gemini (`google-genai`) System-2 review under hard Python risk rails, native `2.58ms` ICT Smart Money Concepts overlays on TradingView Lightweight Charts v4.2.3, Telegram alerts, and DuckDB Shadow Signal forward validation.*
 
 ---
 
-## 核心特性 Highlights
+## Preview (Privacy-Redacted Live Terminal)
 
-- **100% 纯 MT5 MCP 实盘数据源与执行**（已彻底移除模拟盘）：直连本地 MetaTrader 5 MCP 服务，自动同步终端已打开图表（`list_open_charts`）、精确持仓单号（`position_id`）及挂载的自定义指标缓冲区（`SuperTrend` / `筹码峰 ChipPeak`），默认以 **`MONITOR`（只读安全监控）** 启动，需二次弹窗确认 + MT5 工具栏算法交易开关开启后才会下发真实订单。
-- **Obsidian 极简专业五视图终端（v5.3）**：
-  - **`交易终端 (Terminal)`**：首屏 `100vh` 无滚动三栏专业布局——左栏 MT5 监控品种列表（置顶调优三品种）、中央全高 TradingView K 线与筹码分布 + 底部停靠栏（实盘持仓 / AI 决策逻辑 / 执行日志 / 历史成交）、右栏实盘策略计划票面与小账户复利引擎。
-  - **`AI 分析 (AI Analyst)`**：短线（`M5`）与中线（`H1`）多周期形态识别（TA-Lib K 线形态、`BOS/CHoCH`、双顶/双底、流动性扫损、`FVG` 失衡缺口、`TTM Squeeze`）、全维度 7 组指标对比矩阵、校准多空概率条、双周期可执行交易计划，以及 **现有 MT5 实盘持仓逐笔健康度审计（裸奔无止损预警、单 ATR 敞口、建议 SL/TP 一键写入 MT5）**。
-  - **`策略节点 (Blocks)`**：独立全屏点阵蓝图 SVG Trading Block Studio，支持实时启停多周期共振、新闻波动盾与反马丁复利节点。
-  - **`策略排行 (Arena)`**：`nof1.ai` 风格 6 大策略引擎实时胜率/OOS/PF 竞技场 + 三大主力专项调优参数包一键应用。
-  - **`深度矩阵 (Matrix)`**：6×6 实盘胜负矩阵、相关性雷达、六路群体 3D 环面、500ms 流动性深度、优势振荡器与 100 路径蒙特卡洛退出模拟。
-  - **完整中英双语切换**（`中文 / EN`）。
-- **5s / 15s / 30s 毫秒逐笔精度 + 6 家族高胜率指标体系**：
-  - 毫秒级 Tick 增量去重合成 `S5 / S15 / S30` K 线及微结构字段（`OFI`、`CVD`、`Tick VWAP`、`Tick Intensity`、`Spread bps`）。
-  - 内置 1D 自适应 **Kalman Filter**、**Connors RSI(2/3)**、**KAMA / KER**、**Choppiness Index**、**ATR SuperTrend**、**TTM Squeeze** 与 6 家族 Walk-Forward（60% 样本内 / 40% 样本外）进化实验室。
-- **小账户（\$500–\$1,000）科学复利与铁血风控**：
-  - **反马丁连胜推进（Anti-Martingale House Money Press）**：亏损绝不加仓；回撤 `>= 1.8%` 自动防御降档 `0.5x`，回撤 `>= 3.0%` 自动熔断；仅在真实连胜时阶梯放大仓位乘数（`1.00x → 1.15x → 1.30x → 1.45x`，硬上限 `2.5%`）并设 **日盈利锁舱目标（`+4%`）**。
-  - **分品种两段式保本追踪**：盈利达 `+0.85R/+1.0R` 自动移损至保本位，达 `+1.15R/+1.35R` 开启 `ATR` 追踪止损并动态上移止盈天花板。
-  - **独立确定性风控护卫（`DeterministicRiskGuard`）**：AI 绝不拥有无限制下单权限，所有信号必须通过评分、优势、点差、`TP >= 3× 往返成本`、冷却时间、最大持仓数、1/4 凯利手数与最小手风险上限（`<= 4%` 净值）的硬性程序拦截。
+![Kronos 100-Stick Forecast + JEV System-1 + Gemini + ICT](docs/assets/kronos_100stick_overview.png)
+
+![800-Bar TradingView Chart with Native ICT SMC Overlay](docs/assets/tv_ict_smc_overlay.png)
+
+<details>
+<summary>点击展开完整单页黑曜石终端全景图 / Full One-Page Obsidian Terminal</summary>
+
+![One-Page Obsidian Terminal](docs/assets/terminal_onepage_obsidian.png)
+
+</details>
 
 ---
 
-## 系统闭环架构 Architecture
+## 核心特性 Highlights (`v7.4`)
+
+- **单页黑曜石机构终端（One-Page Obsidian Terminal · 中文 / EN 双语）**：
+  - 借鉴 Axiom / Hyperliquid / nof1 极简暗黑机构层级，彻底告别多 Tab 割裂切换：14+ 实时模块同屏贯通（Kronos × JEV × Gemini 预测舞台、800 根 K 线 TradingView 主图、6 节点可开关 Trading Block 条 + AI CoT 推理流、多周期 AI 交易计划、MT5 实盘持仓诊断、复利引擎、3D 六路群体智能体环面、500ms 盘口深度、蒙特卡洛退出模拟与实时执行日志）。
+  - 双字体排版规范（无衬线 UI + 等宽 `tabular-nums` 金融数据），全自动 1 秒 MT5 Tick K 线跳动与 15 秒实时预测无感刷新。
+- **本地 `Kronos-small`（24.7M）未来 100 根 × 100 条独立路径实时预测**：
+  - 无需 NVIDIA 显卡，直接在 Apple Silicon **MPS**（或 CPU）本地运行 `NeoQuasar/Kronos-small` + `Kronos-Tokenizer-base`。
+  - **修复原版采样平均陷阱**：通过 KV-Cache 共享前缀批量独立解码（`412` 历史上下文 + `100` 预测 = `512` RoPE 安全上限），保留全部 **100 条独立蒙特卡洛未来轨迹**（实测 Apple MPS 仅 **`~1.9s–2.2s`**，支持 `24 / 50 / 100` 根切换），逐根统计 **100 条路径中先触止盈（TP）vs 先触止损（SL）** 概率与扣除真实点差滑点后的净期望值 `net_ev_r`。
+  - **零前视历史回测 vs 50 次随机猜测基线**：计入真实双边成本，验证模型在目标品种上是否具备统计正 Alpha。
+- **JEV Model（System-1 亚秒级校准门控）× Google Gemini（System-2 深度复核）双系统架构**：
+  - **JEV System-1**：完整实现官方 TypeSafe AI `POST /v1/systemone`（`choice` + `noul` 校准概率）与 `GET /v1/models` 协议，将盘面/Kronos/ICT 特征转译为 `<400 token` 语义状态，输出 `FAST_PASS / ESCALATE_S2 / FAST_VETO` 路由并支持噪声熔断短路慢思考；未配 Key 时诚实降级为 `0.02ms` 本地校准量化快判（`LOCAL FALLBACK`）。
+  - **Google Gemini System-2**：采用官方 `google-genai` SDK（`gemini-2.5-flash` / `gemini-2.5-pro`），在 Python 层执行不可绕过的硬风控护栏（不可推翻量化 `SKIP`、不可翻单、不可放宽止损、不可超配 `>1.0x`）。
+- **原生 ICT Smart Money Concepts（SMC）引擎与 TradingView 实时图层**：
+  - 纯 NumPy 实现 **`tradebot/indicators/ict_smc.py`**，800 根 K 线全量检测仅 **`2.58 ms`**：实时识别 **FVG / IFVG（含 50% CE 中线与回补进度）**、**Order Blocks（`+OB / -OB`）**、**BOS / CHoCH 市场结构**、**BSL / SSL / EQH / EQL 流动性池与 SWEEP 扫损标记**、**Premium / Discount / OTE（`0.618–0.786`）**。
+  - 基于 TradingView Lightweight Charts v4.2.3 原生 **`ISeriesPrimitive`（`IctSmcPrimitive`）** 同时叠加在 800 根主图与 Kronos 预测图（精准截断于 `NOW` 虚线，绝不遮挡 100 根未来扇面），并同步注入 JEV 与 Gemini 上下文。
+- **Telegram 实时推送 + DuckDB 影子信号追踪 + 100% 纯 MT5 实盘安全锁**：
+  - 触发信号可自动推送至 Telegram Bot（带去重冷却与一键测试）；所有密钥仅加密/安全保存在 gitignored 本地 `.env.local` 中，页面永不回显明文。
+  - **Shadow Signal Tracker** 在 DuckDB 中记录每次信号并用后续真实 MT5 K 线前瞻打分（`OPEN → HIT_TP / HIT_SL / EXPIRED`），零实盘风险验证信号质量。
+  - 默认以 **`MONITOR`（只读监控）** 启动，严格遵守 MT5 桌面端 `experts_trade_allowed` 算法交易总开关与确定性 `DeterministicRiskGuard`。
+
+---
+
+## 系统双闭环架构 Architecture
 
 ```mermaid
 flowchart LR
-    A["01 · MT5 MCP 逐笔引擎<br/>TickBarEngine (S5/S15/S30/M1/M5/H1)"] --> B["02 · 多周期共振 & 时段<br/>HTF/M5/LTF · ICT Killzone"]
-    B --> C["03 · 高胜率策略核<br/>TA-Lib · Kalman · SuperTrend · OFI<br/>VectorBT 6-Alpha Walk-Forward"]
-    C --> D["04 · 新闻波动 & 成本盾<br/>ATR Shock · Rollover · TP>=3x Cost"]
-    D --> E["05 · 反马丁复利 & 组合优化<br/>skfolio · 1/4 Kelly · +1R BE · ATR Trail"]
-    E --> F["06 · MT5 实盘直连路由<br/>DeterministicRiskGuard<br/>MONITOR / LIVE"]
-    F --> G["DuckDB 持久化存储<br/>QuantStats 绩效复盘<br/>TradingView War-Room UI"]
-    G -.->|APScheduler 闭环调度| A
+    M["Local MT5 MCP<br/>1s Live Ticks & 800-Bar OHLCV"] --> ICT["Pure-NumPy ICT SMC Engine<br/>FVG/IFVG · OB · BOS/CHoCH · LIQ · OTE (2.58ms)"]
+    M --> K["Kronos-small (24.7M · Local MPS)<br/>412 Context → 100 Bars × 100 Independent Paths (~1.9s)"]
+    K --> SIG["Path TP-Before-SL Pricing<br/>Same-Bar SL Tie-Break · Spread/Slippage Net EV"]
+    ICT --> JEV["JEV System-1 Calibrated Gate<br/>TypeSafe /v1/systemone (or 0.02ms Local Fallback)<br/>FAST_PASS / ESCALATE_S2 / FAST_VETO"]
+    SIG --> JEV
+    JEV -->|"FAST_VETO (Short-Circuit)"| SKIP["SKIP + Shadow Log"]
+    JEV -->|"PASS / ESCALATE"| GEM["Google Gemini System-2 (google-genai)<br/>Structured Thesis + Python Hard Risk Guardrails"]
+    GEM --> OUT["One-Page Obsidian TV Terminal (LWC v4.2.3)<br/>Telegram Bot Alerts · DuckDB Shadow Tracker · MT5 Guard"]
 ```
 
-更多底层设计细节请查阅：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+更多底层设计与风控护栏请查阅：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ---
 
-## 10 大开源核心模块清单
+## 真实 MT5 历史回测实证 Highlights
 
-| # | 模块 | 项目 | 在本系统中的职责 | 源码路径 |
-|---|---|---|---|---|
-| 01 | **TradingView Lightweight Charts** | `lightweight-charts v4.2.3` | 专业量化 K 线面板，叠加 Kalman / VWAP / KAMA / MT5 SuperTrend / 筹码峰与成交量分布 | `tradebot/web/vendor/lightweight-charts.js`, `tradebot/web/app.js` |
-| 02 | **APScheduler** | `apscheduler` | 4 路异步定时调度：1s 逐笔刷新与保本追踪、5s 群体信号扫描、15s MT5 账户同步、300s 回测与组合优化 | `tradebot/scheduler/orchestrator.py` |
-| 03 | **DuckDB** | `duckdb` | 线程安全嵌入式分析库（7 张表），持久化市场快照、逐笔流、群体信号、真实成交、回测与净值历史 | `tradebot/storage/duckdb_store.py` |
-| 04 | **QuantStats** | `quantstats` | 自动计算 Sharpe / Sortino / Calmar / 最大回撤 / 胜率，生成内嵌 HTML 量化绩效报告 | `tradebot/analytics/quantstats_reporter.py` |
-| 05 | **skfolio** | `skfolio` | 风险预算（`RiskBudgeting`）与均值风险（`MeanRisk`）跨品种动态资金权重优化 | `tradebot/portfolio/skfolio_optimizer.py` |
-| 06 | **TA-Lib** | `TA-Lib` | 核心技术指标 + 1D Kalman Filter、Connors RSI(2/3)、KAMA/KER、CHOP、SuperTrend、TTM Squeeze、OFI/CVD | `tradebot/indicators/talib_engine.py` |
-| 07 | **VectorBT** | `vectorbt` | 6 大家族 Walk-Forward（60% IS / 40% OOS）高频网格回测与冠军策略进化引擎 | `tradebot/backtest/vectorbt_engine.py` |
-| 08 | **Freqtrade** | `freqtrade` | 标准化 `IStrategy` 策略封装（`GrokSwarmStrategy`）+ 6 路群体智能体协同投票 + 蒙特卡洛退出模拟 | `tradebot/strategies/grok_swarm_strategy.py`, `user_data/` |
-| 09 | **CCXT** | `ccxt` | 统一交易所抽象适配层（已按需默认锁定 100% MT5 MCP 数据源，可扩展多所联动） | `tradebot/feeds/realtime_stream.py` |
-| 10 | **Cryptofeed** | `cryptofeed` | 毫秒级逐笔流与 500ms 盘口深度桶（Watch River & Trade Tape）实时引擎 | `tradebot/feeds/tick_bars.py`, `tradebot/feeds/realtime_stream.py` |
+基于真实 MT5 历史数据（标准 `$1,000` 模型组合口径，零前视，计入保守双边点差 + 手续费 + 滑点）：
 
----
+### 1. `USTECz` 5 分钟（M5）3,000 根真实 K 线实测（`5.20 bps` 双边成本）
 
-## 三大主力品种 Walk-Forward 专项调优结果
+| 策略 / 引擎 | 笔数 | 胜率 | 盈亏比 (PF) | 收益 | 最大回撤 | 关键发现 |
+|---|---:|---:|---:|---:|---:|---|
+| `Baseline_EMA_RSI` | 241 | 21.58% | 0.54 | -13.39% | 16.09% | 高频传统指标在真实成本下持续失血 |
+| `Tick_Kalman_OFI_Sniper` | 9 | **100.0%** | **99.0** | +1.81% | **0.34%** | 超高选择性狙击（IS 4/4, OOS 5/5） |
+| `VWAP_OFI_Snapback` | 13 | 69.23% | 2.26 | +0.43% | 0.24% | OOS 胜率 `75.0%` |
+| `Random Baseline` (50 次均值) | 21 | 44.86% | 0.998 | -1.04% | 5.65% | 零技巧对照基准（`-0.0487R`） |
+| `Kronos-small` 原始信号 (48 滚动窗) | 21 | 42.86% | 1.174 | +1.94% | 5.30% | 相对随机基线收益 Alpha **`+2.98%`** |
+| **`Kronos + JEV System-1 过滤后`** | **14** | **42.86%** | **1.264** | **+2.01%** | **2.48%** *(↓53%)* | 拦截 7 笔噪声交易，**最大回撤腰斩 53%，期望值 +50%** |
 
-基于真实 Exness MT5 历史数据（1800 根 `M5` + 1600 根 `M1`，含 `3.2 bps` 往返手续费与滑点缓冲）严格按 **60% 样本内 / 40% 样本外** 寻优，并固化于 `tradebot/strategies/symbol_profiles.py`：
+- **时段归因**：美盘现金（`13:00–21:00 UTC`，`+2.553R`，PF `1.55`）与欧盘（`07:00–13:00 UTC`，`+1.023R`，PF `2.56`）贡献核心盈利；尾盘（`21:00–24:00 UTC`，`-1.879R`，PF `0.483`）为主要回撤源。
+- **跨品种 M15 Kronos vs 随机基线**：`XAUUSDz M15`（`53.33%` vs `46.67%` → `EDGE_CONFIRMED`）；`BTCUSDz M15`（`55.56%` vs `34.89%` → `EDGE_CONFIRMED`）。
 
-| 品种 | 周期 | 传统基线 `EMA+RSI` OOS 胜率 | 调优冠军策略 | 样本外 (OOS) 胜率 | 样本外盈亏比 (PF) | 样本外最大回撤 | 专属风控参数 |
-|---|---|---:|---|---:|---:|---:|---|
-| **XAUUSDz** (黄金) | `M5` | `25.0%` | `Kalman_RSI2_MeanRev` | **`71.4%`** | **`2.27`** | `0.43%` | `KalQ=5e-5, Z=1.60, SL 1.5/TP 2.4 ATR, BE +0.85R, Trail 1.25 ATR` |
-| **USTECz** (纳指) | `M5` | `13.1%` | `Kalman_RSI2_MeanRev` | **`75.0%`** | **`9.99`** | `0.06%` | `KalQ=1e-4, Z=1.85, CHOP>50, ST=3.2, SL 1.8/TP 2.6 ATR, BE +1.0R` |
-| **BTCUSDz** (比特币) | `M5` | `25.0%` | `SuperTrend_KAMA_Pullback` | **`87.5%`** | **`4.79`** | `0.88%` | `ST=2.8, RSI3<36, KER>=0.20, SL 1.6/TP 2.8 ATR, Trail 1.65 ATR, 24/7` |
-
-完整微观结构分析与 `M1/秒级` 调优表请见：[docs/STRATEGY_TUNING.md](docs/STRATEGY_TUNING.md)
+更多品种 Walk-Forward 专项调优报告见：[docs/STRATEGY_TUNING.md](docs/STRATEGY_TUNING.md)
 
 ---
 
@@ -82,43 +91,39 @@ flowchart LR
 git clone https://github.com/lawrencezcl/Tradebot.git
 cd Tradebot
 
-# 使用 uv 创建 Python 3.12 虚拟环境并安装全部依赖
 uv venv --python 3.12 .venv
 source .venv/bin/activate
 uv pip install -e .
 ```
 
-### 2. 配置本地 MT5 MCP 凭证（切勿提交真实 Token）
+> 可选：如需本地运行 `Kronos-small`（Apple Silicon MPS / CPU）与 Google Gemini SDK：
+> ```bash
+> uv pip install torch huggingface-hub einops safetensors google-genai
+> ```
+> 首次预测或在界面点击 **加载模型** 时会自动从 Hugging Face 下载并本地缓存 `NeoQuasar/Kronos-small` 与 `NeoQuasar/Kronos-Tokenizer-base`。
 
-复制配置模板并填入你本地 MetaTrader 5 MCP 服务端的 Bearer Token：
+### 2. 配置本地 MT5 MCP 与可选 AI / Telegram 凭证
 
 ```bash
 cp .mcp.json.example .mcp.json
 cp .codex/config.toml.example .codex/config.toml
 ```
 
-编辑 `.mcp.json`（Claude Code / 本项目读取）或 `.codex/config.toml`（Codex 读取），或通过环境变量注入：
+- **MT5 MCP**：填入本地 MetaTrader 5 MCP 服务端的 Bearer Token（或设置环境变量 `MT5_MCP_TOKEN`、`MT5_TERMINAL_MCP_URL=http://127.0.0.1:22346/mcp`）。
+- **Google Gemini / TypeSafe JEV / Telegram（可选）**：启动后可直接在网页 Kronos 面板右上角点击 **`⚙ 配置`** 安全填入 `GEMINI_API_KEY`、`TYPESAFE_API_KEY`、`TELEGRAM_BOT_TOKEN` 与 `TELEGRAM_CHAT_ID`（保存在本地 gitignored `.env.local`）。未填写时系统自动以诚实标注的本地校准量化回退运行。
 
-```bash
-export MT5_MCP_TOKEN="your_local_mt5_mcp_bearer_token"
-export MT5_TERMINAL_MCP_URL="http://127.0.0.1:22346/mcp"
-export MT5_METAEDITOR_MCP_URL="http://127.0.0.1:22345/mcp"
-```
-
-> **注意**：请确保本地 MetaTrader 5 终端与 MCP 桥接服务已启动在 `127.0.0.1:22346`。系统已自动配置 `NO_PROXY=127.0.0.1,localhost` 防止本地代理导致 `502`。
-
-### 3. 启动量化战情终端
+### 3. 启动单页终端
 
 ```bash
 ./run.sh
 ```
 
-启动后在浏览器访问：**http://127.0.0.1:8787/**
+打开浏览器访问：**http://127.0.0.1:8787/**
 
 ### 4. 运行自动化测试
 
 ```bash
-NO_PROXY=127.0.0.1,localhost .venv/bin/pytest -v tests/test_pipeline.py
+NO_PROXY=127.0.0.1,localhost .venv/bin/pytest -v tests/test_ict_smc.py tests/test_jev.py tests/test_kronos.py tests/test_kronos_api.py
 ```
 
 ---
@@ -127,71 +132,32 @@ NO_PROXY=127.0.0.1,localhost .venv/bin/pytest -v tests/test_pipeline.py
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| `GET` | `/api/state` | 获取全量实时仪表盘状态（账户、Trading Blocks、狙击卡片、Alpha Arena、复利遥测等） |
-| `WS` | `/ws/live` | WebSocket 实时状态推送通道 |
-| `GET` | `/api/symbols` | 获取 MT5 已打开图表、Market Watch 与经纪商全量品种目录 |
-| `POST` | `/api/symbols/select` | 批量更新监控品种并触发回测与权重重算 |
-| `POST` | `/api/symbols/focus` | 切换主图表焦点品种与周期 |
-| `POST` | `/api/symbols/sync-open-charts` | 一键同步 MT5 当前打开的所有图表（支持 `ALL` / `M5` / `H1`） |
-| `POST` | `/api/precision` | 切换实时精度（`S5` / `S15` / `S30` / `M1` / `M5` / `H1` / `AUTO`） |
-| `GET` | `/api/candles/{symbol}` | 获取指定品种 K 线、Kalman/VWAP/KAMA、MT5 SuperTrend/筹码峰与成交量分布 |
-| `GET` | `/api/alpha/explore` | 实时运行 6 策略家族 Walk-Forward 胜率竞技场探索 |
-| `POST` | `/api/alpha/pin` | 锁定指定策略家族或切回 `AUTO` 自动冠军模式 |
-| `GET` | `/api/tuning/profiles` | 获取三大主力品种专项调优参数包 |
-| `POST` | `/api/tuning/apply/{symbol}` | 一键聚焦并应用 `XAUUSDz` / `USTECz` / `BTCUSDz` 专项调优配置 |
-| `POST` | `/api/blocks/toggle` | 实时启停可视化 Trading Block 节点（`mtf_gate` / `news_shield` / `anti_martingale` / `partial_tp_be`） |
-| `POST` | `/api/control/profile` | 切换小账户复利档位（`MONK` / `SNIPER` / `TURBO`） |
-| `POST` | `/api/control/mode` | 切换 `monitor`（只读监控）与 `live`（需 `confirm_live=true` 且通过回测门禁） |
-| `POST` | `/api/control/kill-switch` | 紧急停止开关（立即撤防并可选平掉全部 MT5 实盘持仓） |
-| `POST` | `/api/trade/sniper-execute` | 一键风控实盘狙击开仓（严格校验 `live` 武装、MT5 算法交易开关与确定性风控护卫） |
-| `POST` | `/api/trade/close-mt5/{ticket}` | 通过 MT5 MCP 平掉指定单号的实盘持仓 |
-| `GET` | `/api/ai/analysis` | 获取指定品种短中线（`M5/H1`）AI 形态/指标/多空概率、双周期交易计划与全量实盘持仓诊断建议 |
-| `POST` | `/api/ai/positions/{ticket}/apply-sltp` | 将 AI 建议的保护止损/止盈一键写入真实 MT5 持仓（遵守 MT5 算法交易权限） |
-| `GET` | `/api/pipeline/health` | 10 大模块闭环健康诊断与 MT5 MCP 延迟统计 |
-| `GET` | `/api/quantstats/report` | 查看 QuantStats 生成的完整 HTML 量化绩效报告 |
+| `GET` / `WS` | `/api/state`, `/ws/live` | 全量实时终端状态 + 1s Tick 与 `kronos_update` 实时推送 |
+| `GET` | `/api/candles/{symbol}?limit=800` | 最高 1200 根历史 K 线、指标、成交量分布与原生 **ICT SMC (`ict`)** 数据 |
+| `GET` | `/api/kronos/status` | Kronos 模型状态（MPS/CPU）、实时自动预测、JEV / Gemini / Telegram 与影子追踪状态 |
+| `POST` | `/api/kronos/predict` | 运行 `Kronos-small`（默认 100 根 × 100 路径）→ JEV System-1 → Gemini System-2 级联研判 |
+| `POST` | `/api/kronos/auto` | 控制基于 MT5 实时行情的自动预测循环（新 K 线 / 异动 / 定时） |
+| `POST` | `/api/kronos/jev/judge`, `/jev/test` | 独立亚秒级 JEV System-1 快速校准判断与 API 连通性测试 |
+| `POST` | `/api/kronos/backtest` | 零前视 Kronos vs 50 次随机猜测基线历史回测 |
+| `POST` | `/api/kronos/config`, `/telegram/test` | 安全保存脱敏配置至 `.env.local` 与测试 Telegram 推送 |
+| `GET` | `/api/ai/analysis` | 短中线（`M5 / H1`）多周期 AI 形态/指标矩阵与实盘持仓风险诊断 |
+| `POST` | `/api/control/mode`, `/kill-switch` | 安全切换 `monitor` / `live` 与急停开关 |
 
 ---
 
-## 目录结构 Project Structure
+## 欢迎共建 Contributing & Roadmap
 
-```text
-Tradebot/
-├── .mcp.json.example                 # Claude Code MT5 MCP 配置模板
-├── .codex/config.toml.example        # Codex MT5 MCP 配置模板
-├── pyproject.toml                    # Python 3.12 依赖与 pytest 配置
-├── run.sh                            # 一键启动脚本（含 NO_PROXY 保护）
-├── docs/
-│   ├── ARCHITECTURE.md               # 系统底层架构与安全风控设计
-│   └── STRATEGY_TUNING.md            # XAUUSDz / USTECz / BTCUSDz 专项调优报告
-├── tradebot/
-│   ├── config.py                     # 全局配置、周期映射与风险硬限制
-│   ├── mcp/mt5_client.py             # 异步 Streamable-HTTP MT5 MCP 客户端
-│   ├── feeds/
-│   │   ├── tick_bars.py              # 毫秒级 Tick 去重与 S5/S15/S30 K 线合成引擎
-│   │   └── realtime_stream.py        # 500ms Watch River 与 Trade Tape 实时流
-│   ├── indicators/talib_engine.py    # TA-Lib + Kalman/KAMA/CHOP/SuperTrend/OFI 指标引擎
-│   ├── backtest/vectorbt_engine.py   # 6 策略家族 Walk-Forward VectorBT 进化引擎
-│   ├── portfolio/skfolio_optimizer.py# skfolio 组合权重优化器
-│   ├── analytics/quantstats_reporter.py # QuantStats 绩效指标与 HTML 报告
-│   ├── strategies/
-│   │   ├── grok_swarm_strategy.py    # Freqtrade 策略 + 6 路群体投票 + 蒙特卡洛退出模拟
-│   │   └── symbol_profiles.py        # XAUUSDz / USTECz / BTCUSDz 专项调优注册表
-│   ├── risk/
-│   │   ├── compounding.py            # 小账户里程碑、反马丁连胜、时段雷达与新闻盾
-│   │   └── guard.py                  # 独立确定性风控护卫（非 AI 不可绕过）
-│   ├── execution/executor.py         # 纯 MT5 MCP 实盘执行、自动保本与 ATR 追踪止损
-│   ├── storage/duckdb_store.py       # 线程安全 DuckDB 7 表分析存储
-│   ├── scheduler/orchestrator.py     # APScheduler 闭环编排与实时遥测聚合
-│   ├── api/server.py                 # FastAPI REST + WebSocket 服务
-│   └── web/                          # v4.0 Visual Trading Block OS 前端（原生 HTML/CSS/JS）
-├── user_data/                        # Freqtrade 策略导出目录与配置
-└── tests/test_pipeline.py            # 风控、复利、专项调优、DuckDB 与实盘 MCP 集成测试
-```
+这是一个面向社区持续演进的开源量化终端，欢迎量化交易员、AI 工程师、MQL5 开发者与前端同好一起提交 Issue / PR：
+
+- **多数据源适配**：接入 Binance / Bybit / Hyperliquid / IBKR 实时行情适配器（与本地 MT5 MCP 并行可选）
+- **ICT + Kronos 融合因子研究**：基于 `tradebot/indicators/ict_smc.py` 与 `tradebot/kronos/` 贡献跨品种零前视回测报告
+- **多模型 System-1 / System-2 扩展**：支持自定义本地 ONNX / MLX 校准头、更多开源时序基座模型与 LLM 提供商
+- **前端体验与插件**：自定义快捷键、多图表同屏布局与更多 TradingView Lightweight Charts 原生 Primitive 图层
 
 ---
 
 ## 风险提示与安全守则 Disclaimer
 
-- **实盘资金风险**：本系统直接连接真实 MetaTrader 5 账户，默认以 `MONITOR` 只读模式启动。请务必在充分理解每项风控参数、确认 MT5 工具栏「算法交易」状态及小仓位验证后再启用 `LIVE` 自动执行。
-- **密钥安全**：`.mcp.json` 与 `.codex/config.toml` 已加入 `.gitignore`，请勿将任何真实 MT5 Token 或交易所 API Key 提交至公共仓库。
-- 本项目仅供量化交易研究与工程学习使用，不构成任何投资建议，过往回测与样本外表现不代表未来收益。
+- **开源研究软件，不构成投资建议**：历史回测与样本外表现均不代表未来收益。
+- **实盘安全机制**：默认以 `MONITOR` 只读模式启动；在充分验证策略、理解风控规则并确认 MT5 桌面端「算法交易」状态前，请勿启用自动实盘执行。
+- **密钥隔离**：`.mcp.json`、`.codex/config.toml`、`.env*` 与 `data/*.duckdb` 均已加入 `.gitignore`，切勿将任何个人 Token、API Key 或真实账户资金截图提交至公共仓库。

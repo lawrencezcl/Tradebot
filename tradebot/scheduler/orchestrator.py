@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -26,10 +27,12 @@ from tradebot.config import (
     is_subminute_period,
     load_config,
     period_seconds,
+    period_to_lookback_hours,
     short_symbol_label,
 )
 from tradebot.execution.executor import OrderExecutor
 from tradebot.feeds.realtime_stream import RealtimeFeedHub
+from tradebot.indicators.ict_smc import compute_ict_smc
 from tradebot.indicators.talib_engine import (
     bars_to_dataframe,
     compute_entanglement_map,
@@ -88,11 +91,13 @@ class TradingOrchestrator:
         self.mt5_open_positions: list[dict[str, Any]] = []
         self.quotes: dict[str, dict[str, Any]] = {}
         self.candles_df: dict[str, pd.DataFrame] = {}
+        self._candles_period: dict[str, str] = {}
         self.m1_candles_df: dict[str, pd.DataFrame] = {}
         self.indicators_df: dict[str, pd.DataFrame] = {}
         self.macro_df: dict[str, pd.DataFrame] = {}
         self.ticks_cache: dict[str, list[dict[str, Any]]] = {}
         self.mt5_chart_overlays: dict[str, dict[str, float | None]] = {}
+        self.ict_summaries: dict[str, dict[str, Any]] = {}
         self._ai_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
         self.backtest_results: dict[str, SymbolBacktestResult] = {}
@@ -126,6 +131,7 @@ class TradingOrchestrator:
             "monte_carlo": {},
         }
         self._ws_clients: set[asyncio.Queue[dict[str, Any]]] = set()
+        self.kronos_live_meta: dict[str, Any] = {}
         self._running = False
         self._backtest_lock = asyncio.Lock()
 
@@ -141,6 +147,11 @@ class TradingOrchestrator:
         if not self._ws_clients:
             return
         payload = self.get_dashboard_state()
+        self.broadcast_ws_payload(payload)
+
+    def broadcast_ws_payload(self, payload: dict[str, Any]) -> None:
+        if not self._ws_clients:
+            return
         for q in list(self._ws_clients):
             if q.full():
                 try:
@@ -310,13 +321,14 @@ class TradingOrchestrator:
         if per not in VALID_PERIODS:
             per = "M5"
 
-        bars = await self.mt5.get_candles(sym, period=per, limit=650 if is_subminute_period(per) else 500)
+        bars = await self.mt5.get_candles(sym, period=per, limit=650 if is_subminute_period(per) else 850)
         df = bars_to_dataframe(bars)
         res = await asyncio.to_thread(
             run_vectorbt_grid_backtest, short_symbol_label(sym), sym, df, per
         )
         if not df.empty:
             self.candles_df[sym] = df
+            self._candles_period[sym] = per
             self.indicators_df[sym] = compute_talib_indicators(
                 df,
                 fast_ema=int(res.best_params.get("fast_ema", 9)),
@@ -454,7 +466,7 @@ class TradingOrchestrator:
         if run_backtest:
             await self.run_backtest_and_portfolio()
         else:
-            await self._refresh_candles(limit=240)
+            await self._refresh_candles(limit=850)
         await self.job_swarm_scan()
         self.store.add_agent_log(
             "MCP",
@@ -570,14 +582,31 @@ class TradingOrchestrator:
             "catalog": self.mt5.catalog_symbols,
         }
 
-    async def _refresh_candles(self, limit: int = 420) -> None:
+    @staticmethod
+    def _merge_candles_df(
+        existing: pd.DataFrame | None,
+        incoming: pd.DataFrame,
+        max_bars: int = 1000,
+    ) -> pd.DataFrame:
+        if incoming is None or incoming.empty:
+            return existing if existing is not None else pd.DataFrame()
+        if existing is None or existing.empty:
+            return incoming.tail(max_bars).copy()
+        merged = pd.concat([existing, incoming], axis=0)
+        merged = merged.drop_duplicates(subset=["ts"], keep="last")
+        merged = merged.sort_values("ts").tail(max_bars)
+        return merged
+
+    async def _refresh_candles(self, limit: int = 850) -> None:
         for sym in self.active_symbols:
             period = self._effective_period(sym)
             try:
-                bars = await self.mt5.get_candles(sym, period=period, limit=limit)
+                eff_limit = 420 if is_subminute_period(period) else limit
+                bars = await self.mt5.get_candles(sym, period=period, limit=eff_limit)
                 if bars:
                     df = bars_to_dataframe(bars)
                     self.candles_df[sym] = df
+                    self._candles_period[sym] = period
                     p = self.backtest_params.get(sym, {})
                     self.indicators_df[sym] = compute_talib_indicators(
                         df,
@@ -586,6 +615,10 @@ class TradingOrchestrator:
                         period=period,
                         symbol=sym,
                     )
+                    if sym == self.focus_symbol and len(bars) >= 20:
+                        ict_res = compute_ict_smc(bars)
+                        if ict_res.get("ok"):
+                            self.ict_summaries[sym] = ict_res["summary"]
             except Exception as exc:
                 logger.debug("Candle refresh failed for %s (%s): %s", sym, period, exc)
 
@@ -609,7 +642,7 @@ class TradingOrchestrator:
     async def run_backtest_and_portfolio(self) -> dict[str, Any]:
         """Run 6-Alpha High-Win-Rate VectorBT Evolution + skfolio + QuantStats."""
         async with self._backtest_lock:
-            await self._refresh_candles(limit=480)
+            await self._refresh_candles(limit=850)
 
             active_candles = {s: self.candles_df[s] for s in self.active_symbols if s in self.candles_df}
             self.skfolio_result = await asyncio.to_thread(
@@ -769,6 +802,7 @@ class TradingOrchestrator:
                     if bars:
                         df = bars_to_dataframe(bars)
                         self.candles_df[fsym] = df
+                        self._candles_period[fsym] = fper
                         self.indicators_df[fsym] = compute_talib_indicators(df, period=fper, symbol=fsym)
                     # Fast 2-second Swarm re-evaluation in sub-minute tick mode
                     if self._fast_tick_counter % 2 == 0:
@@ -830,18 +864,44 @@ class TradingOrchestrator:
             per = self._effective_period(sym)
             try:
                 if self.mt5.connected:
-                    bars = await self.mt5.get_candles(sym, period=per, limit=260 if is_subminute_period(per) else 200)
-                    if bars:
-                        df = bars_to_dataframe(bars)
-                        self.candles_df[sym] = df
+                    is_sub = is_subminute_period(per)
+                    existing_df = self.candles_df.get(sym)
+                    same_period = self._candles_period.get(sym) == per
+                    if is_sub:
+                        bars = await self.mt5.get_candles(sym, period=per, limit=420)
+                        merged_df = bars_to_dataframe(bars) if bars else None
+                    elif same_period and existing_df is not None and len(existing_df) >= 700:
+                        # Incremental fast tail refresh (60 bars) merged onto 800-1000 bar deep history
+                        inc_hours = max(2, int(math.ceil((80 * period_seconds(per) / 3600.0) * 2.0)))
+                        bars = await self.mt5.get_candles(sym, period=per, lookback_hours=inc_hours, limit=60)
+                        merged_df = (
+                            self._merge_candles_df(existing_df, bars_to_dataframe(bars), max_bars=1000)
+                            if bars
+                            else None
+                        )
+                    else:
+                        bars = await self.mt5.get_candles(sym, period=per, limit=850)
+                        merged_df = bars_to_dataframe(bars).tail(1000) if bars else None
+
+                    if merged_df is not None and not merged_df.empty:
+                        self.candles_df[sym] = merged_df
+                        self._candles_period[sym] = per
                         p = self.backtest_params.get(sym, {})
                         self.indicators_df[sym] = compute_talib_indicators(
-                            df,
+                            merged_df,
                             fast_ema=int(p.get("fast_ema", 9)),
                             slow_ema=int(p.get("slow_ema", 21)),
                             period=per,
                             symbol=sym,
                         )
+                        if sym == self.focus_symbol and len(merged_df) >= 20:
+                            try:
+                                ict_bars = merged_df[["ts", "open", "high", "low", "close", "volume"]].to_dict("records")
+                                ict_res = compute_ict_smc(ict_bars)
+                                if ict_res.get("ok"):
+                                    self.ict_summaries[sym] = ict_res["summary"]
+                            except Exception:
+                                pass
                     if sym == self.focus_symbol or self.symbol_periods.get(sym) == "M5":
                         if not is_subminute_period(per):
                             ticks = await self.mt5.get_recent_ticks(sym, lookback_seconds=60, limit=60)
@@ -957,7 +1017,7 @@ class TradingOrchestrator:
         self._broadcast_state()
 
     async def get_candles_payload(
-        self, symbol_or_alias: str, period: str | None = None, limit: int = 240
+        self, symbol_or_alias: str, period: str | None = None, limit: int = 800
     ) -> dict[str, Any]:
         sym = symbol_or_alias.strip()
         if sym not in self.quotes and sym not in self.candles_df:
@@ -974,10 +1034,32 @@ class TradingOrchestrator:
         is_sub = is_subminute_period(eff_period)
 
         df = self.indicators_df.get(sym)
-        cached_period = self._effective_period(sym)
-        if df is None or df.empty or eff_period != cached_period or is_sub:
+        cached_period = self._candles_period.get(sym) or self._effective_period(sym)
+        needs_deep_fetch = (
+            df is None
+            or df.empty
+            or eff_period != cached_period
+            or is_sub
+            or (not is_sub and len(df) < min(limit, 750))
+        )
+        if needs_deep_fetch:
             try:
-                bars = await self.mt5.get_candles(sym, period=eff_period, limit=max(limit, 260))
+                fetch_limit = max(limit, 420) if is_sub else max(limit, 850)
+                if is_sub:
+                    bars = await self.mt5.get_candles(sym, period=eff_period, limit=fetch_limit)
+                else:
+                    sec = period_seconds(eff_period)
+                    need_hrs = max(
+                        period_to_lookback_hours(eff_period),
+                        int(math.ceil((fetch_limit * sec / 3600.0) * 2.4)),
+                    )
+                    bars = await self.mt5.get_candles(
+                        sym, period=eff_period, lookback_hours=need_hrs, limit=fetch_limit
+                    )
+                    if len(bars) < min(limit, 600):
+                        bars = await self.mt5.get_candles(
+                            sym, period=eff_period, lookback_hours=need_hrs * 2, limit=fetch_limit
+                        )
                 if bars:
                     raw_df = bars_to_dataframe(bars)
                     p = self.backtest_params.get(sym, {})
@@ -988,6 +1070,10 @@ class TradingOrchestrator:
                         period=eff_period,
                         symbol=sym,
                     )
+                    if eff_period == self._effective_period(sym):
+                        self.candles_df[sym] = raw_df.tail(1000)
+                        self._candles_period[sym] = eff_period
+                        self.indicators_df[sym] = df.tail(1000)
             except Exception as exc:
                 logger.debug("On-demand candle fetch %s %s failed: %s", sym, eff_period, exc)
 
@@ -1094,15 +1180,27 @@ class TradingOrchestrator:
                 )
             markers.sort(key=lambda m: m["time"])
 
+        ict_payload: dict[str, Any] | None = None
+        if len(candles) >= 20:
+            try:
+                ict_payload = compute_ict_smc(candles)
+                if ict_payload.get("ok") and eff_period == self._effective_period(sym):
+                    self.ict_summaries[sym] = ict_payload["summary"]
+            except Exception as exc:
+                logger.debug("ICT SMC computation failed for %s: %s", sym, exc)
+                ict_payload = None
+
         return {
             "asset": short_symbol_label(sym),
             "symbol": sym,
             "period": eff_period,
             "is_subminute": is_sub,
             "digits": digits,
+            "history_bars_count": len(candles),
             "supertrend_level": overlays.get("supertrend"),
             "chip_peak_level": overlays.get("chip_peak"),
             "micro": micro_summary,
+            "ict": ict_payload,
             "candles": candles,
             "kalman": kalman_series,
             "vwap": vwap_series,
@@ -1810,4 +1908,6 @@ class TradingOrchestrator:
             "tuned_profiles": list_symbol_profiles(),
             "backtests": self.store.get_latest_backtest_runs(),
             "quotes": {s: self.quotes.get(s, {}) for s in self.active_symbols},
+            "kronos_live": dict(self.kronos_live_meta),
+            "ict_summary": self.ict_summaries.get(fsym),
         }

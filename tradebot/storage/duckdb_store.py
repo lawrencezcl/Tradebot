@@ -141,6 +141,70 @@ class DuckDBStore:
                     message VARCHAR,
                     level VARCHAR
                 );
+
+                CREATE TABLE IF NOT EXISTS kronos_predictions (
+                    prediction_id VARCHAR PRIMARY KEY,
+                    ts TIMESTAMP,
+                    symbol VARCHAR,
+                    timeframe VARCHAR,
+                    input_bars INTEGER,
+                    pred_len INTEGER,
+                    n_samples INTEGER,
+                    last_close DOUBLE,
+                    consensus VARCHAR,
+                    bullish_pct DOUBLE,
+                    dispersion_pct DOUBLE,
+                    direction VARCHAR,
+                    entry_price DOUBLE,
+                    sl_price DOUBLE,
+                    tp_price DOUBLE,
+                    tp_first_count INTEGER,
+                    sl_first_count INTEGER,
+                    neither_count INTEGER,
+                    p_tp_before_sl DOUBLE,
+                    expected_r DOUBLE,
+                    quant_decision VARCHAR,
+                    gemini_decision VARCHAR,
+                    gemini_confidence DOUBLE,
+                    gemini_size_mult DOUBLE,
+                    gemini_source VARCHAR,
+                    gemini_model VARCHAR,
+                    payload_json VARCHAR,
+                    jev_json VARCHAR
+                );
+
+                ALTER TABLE kronos_predictions ADD COLUMN IF NOT EXISTS jev_json VARCHAR;
+
+                CREATE TABLE IF NOT EXISTS kronos_shadow_trades (
+                    shadow_id VARCHAR PRIMARY KEY,
+                    prediction_id VARCHAR,
+                    ts_open TIMESTAMP,
+                    ts_open_unix BIGINT,
+                    ts_eval TIMESTAMP,
+                    ts_close TIMESTAMP,
+                    symbol VARCHAR,
+                    timeframe VARCHAR,
+                    direction VARCHAR,
+                    decision VARCHAR,
+                    size_multiplier DOUBLE,
+                    entry_price DOUBLE,
+                    sl_price DOUBLE,
+                    tp_price DOUBLE,
+                    invalidation_price DOUBLE,
+                    p_tp_before_sl DOUBLE,
+                    expected_r DOUBLE,
+                    horizon_bars INTEGER,
+                    bar_seconds INTEGER,
+                    status VARCHAR,
+                    exit_price DOUBLE,
+                    simulated_r DOUBLE,
+                    bars_elapsed INTEGER,
+                    max_favorable_r DOUBLE,
+                    max_adverse_r DOUBLE,
+                    gemini_source VARCHAR,
+                    gemini_model VARCHAR,
+                    notes VARCHAR
+                );
                 """
             )
 
@@ -581,6 +645,246 @@ class DuckDBStore:
             for r in rows
         ]
 
+    def upsert_kronos_prediction(self, record: dict[str, Any]) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO kronos_predictions (
+                    prediction_id, ts, symbol, timeframe, input_bars, pred_len, n_samples,
+                    last_close, consensus, bullish_pct, dispersion_pct, direction,
+                    entry_price, sl_price, tp_price, tp_first_count, sl_first_count,
+                    neither_count, p_tp_before_sl, expected_r, quant_decision,
+                    gemini_decision, gemini_confidence, gemini_size_mult,
+                    gemini_source, gemini_model, payload_json, jev_json
+                ) VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    str(record["prediction_id"]),
+                    record.get("ts") or self._now(),
+                    str(record["symbol"]),
+                    str(record.get("timeframe", "M15")),
+                    int(record.get("input_bars", 0)),
+                    int(record.get("pred_len", 24)),
+                    int(record.get("n_samples", 100)),
+                    float(record.get("last_close", 0.0)),
+                    str(record.get("consensus", "CHOPPY")),
+                    float(record.get("bullish_pct", 50.0)),
+                    float(record.get("dispersion_pct", 0.0)),
+                    str(record.get("direction", "NONE")),
+                    float(record.get("entry_price", 0.0)),
+                    float(record.get("sl_price", 0.0)),
+                    float(record.get("tp_price", 0.0)),
+                    int(record.get("tp_first_count", 0)),
+                    int(record.get("sl_first_count", 0)),
+                    int(record.get("neither_count", 0)),
+                    float(record.get("p_tp_before_sl", 0.0)),
+                    float(record.get("expected_r", 0.0)),
+                    str(record.get("quant_decision", "SKIP")),
+                    str(record.get("gemini_decision", "SKIP")),
+                    float(record.get("gemini_confidence", 0.0)),
+                    float(record.get("gemini_size_mult", 0.0)),
+                    str(record.get("gemini_source", "quant_fallback")),
+                    str(record.get("gemini_model", "")),
+                    json.dumps(record.get("payload", {}), default=str),
+                    json.dumps(record.get("jev"), default=str) if record.get("jev") is not None else None,
+                ],
+            )
+
+    def get_latest_kronos_prediction(
+        self, symbol: str | None = None, timeframe: str | None = None
+    ) -> dict[str, Any] | None:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if symbol:
+            clauses.append("symbol = ?")
+            params.append(symbol)
+        if timeframe:
+            clauses.append("timeframe = ?")
+            params.append(timeframe.upper())
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._lock:
+            row = self._conn.execute(
+                f"""
+                SELECT prediction_id, ts, symbol, timeframe, payload_json, jev_json
+                FROM kronos_predictions
+                {where}
+                ORDER BY ts DESC
+                LIMIT 1
+                """,
+                params,
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            payload = json.loads(row[4]) if row[4] else {}
+        except json.JSONDecodeError:
+            payload = {}
+        if isinstance(payload, dict):
+            payload.setdefault("prediction_id", row[0])
+            payload.setdefault("symbol", row[2])
+            payload.setdefault("timeframe", row[3])
+            if "timestamp" not in payload:
+                payload["timestamp"] = (
+                    row[1].isoformat() + "Z" if hasattr(row[1], "isoformat") else str(row[1])
+                )
+            if "jev" not in payload and row[5]:
+                try:
+                    payload["jev"] = json.loads(row[5])
+                except json.JSONDecodeError:
+                    pass
+        return payload
+
+    def upsert_kronos_shadow_trade(self, trade: dict[str, Any]) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO kronos_shadow_trades VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    str(trade["shadow_id"]),
+                    str(trade.get("prediction_id", "")),
+                    trade.get("ts_open") or self._now(),
+                    int(trade.get("ts_open_unix") or int(time.time())),
+                    trade.get("ts_eval"),
+                    trade.get("ts_close"),
+                    str(trade["symbol"]),
+                    str(trade.get("timeframe", "M15")),
+                    str(trade["direction"]),
+                    str(trade.get("decision", "EXECUTE")),
+                    float(trade.get("size_multiplier", 1.0)),
+                    float(trade.get("entry_price", 0.0)),
+                    float(trade.get("sl_price", 0.0)),
+                    float(trade.get("tp_price", 0.0)),
+                    float(trade.get("invalidation_price", 0.0)),
+                    float(trade.get("p_tp_before_sl", 0.0)),
+                    float(trade.get("expected_r", 0.0)),
+                    int(trade.get("horizon_bars", 24)),
+                    int(trade.get("bar_seconds", 900)),
+                    str(trade.get("status", "OPEN")),
+                    float(trade["exit_price"]) if trade.get("exit_price") is not None else None,
+                    float(trade.get("simulated_r", 0.0)),
+                    int(trade.get("bars_elapsed", 0)),
+                    float(trade.get("max_favorable_r", 0.0)),
+                    float(trade.get("max_adverse_r", 0.0)),
+                    str(trade.get("gemini_source", "quant_fallback")),
+                    str(trade.get("gemini_model", "")),
+                    str(trade.get("notes", "")),
+                ],
+            )
+
+    @staticmethod
+    def _row_to_shadow_trade(r: tuple[Any, ...]) -> dict[str, Any]:
+        return {
+            "shadow_id": r[0],
+            "prediction_id": r[1],
+            "ts_open": r[2].isoformat() + "Z" if hasattr(r[2], "isoformat") else str(r[2]),
+            "ts_open_unix": int(r[3]),
+            "ts_eval": r[4].isoformat() + "Z" if hasattr(r[4], "isoformat") else None,
+            "ts_close": r[5].isoformat() + "Z" if hasattr(r[5], "isoformat") else None,
+            "symbol": r[6],
+            "timeframe": r[7],
+            "direction": r[8],
+            "decision": r[9],
+            "size_multiplier": round(float(r[10]), 3),
+            "entry_price": float(r[11]),
+            "sl_price": float(r[12]),
+            "tp_price": float(r[13]),
+            "invalidation_price": float(r[14]),
+            "p_tp_before_sl": round(float(r[15]), 4),
+            "expected_r": round(float(r[16]), 3),
+            "horizon_bars": int(r[17]),
+            "bar_seconds": int(r[18]),
+            "status": r[19],
+            "exit_price": float(r[20]) if r[20] is not None else None,
+            "simulated_r": round(float(r[21]), 3),
+            "bars_elapsed": int(r[22]),
+            "max_favorable_r": round(float(r[23]), 3),
+            "max_adverse_r": round(float(r[24]), 3),
+            "gemini_source": r[25],
+            "gemini_model": r[26],
+            "notes": r[27],
+        }
+
+    def get_kronos_shadow_trades(
+        self,
+        *,
+        symbol: str | None = None,
+        timeframe: str | None = None,
+        status: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if symbol:
+            clauses.append("symbol = ?")
+            params.append(symbol)
+        if timeframe:
+            clauses.append("timeframe = ?")
+            params.append(timeframe.upper())
+        if status:
+            clauses.append("status = ?")
+            params.append(status.upper())
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(int(limit))
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT shadow_id, prediction_id, ts_open, ts_open_unix, ts_eval, ts_close,
+                       symbol, timeframe, direction, decision, size_multiplier,
+                       entry_price, sl_price, tp_price, invalidation_price,
+                       p_tp_before_sl, expected_r, horizon_bars, bar_seconds,
+                       status, exit_price, simulated_r, bars_elapsed,
+                       max_favorable_r, max_adverse_r, gemini_source, gemini_model, notes
+                FROM kronos_shadow_trades
+                {where}
+                ORDER BY ts_open DESC
+                LIMIT ?
+                """,
+                params,
+            ).fetchall()
+        return [self._row_to_shadow_trade(r) for r in rows]
+
+    def get_kronos_shadow_summary(self, symbol: str | None = None) -> dict[str, Any]:
+        where = "WHERE symbol = ?" if symbol else ""
+        params = [symbol] if symbol else []
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT status, simulated_r, size_multiplier
+                FROM kronos_shadow_trades
+                {where}
+                """,
+                params,
+            ).fetchall()
+        total = len(rows)
+        open_cnt = sum(1 for r in rows if r[0] == "OPEN")
+        hit_tp = sum(1 for r in rows if r[0] == "HIT_TP")
+        hit_sl = sum(1 for r in rows if r[0] == "HIT_SL")
+        expired = sum(1 for r in rows if r[0] == "EXPIRED")
+        closed = [r for r in rows if r[0] != "OPEN"]
+        resolved_tp_sl = hit_tp + hit_sl
+        wins = sum(1 for r in closed if float(r[1]) > 0)
+        win_rate = (hit_tp / resolved_tp_sl * 100.0) if resolved_tp_sl > 0 else (
+            (wins / len(closed) * 100.0) if closed else 0.0
+        )
+        total_r = sum(float(r[1]) for r in closed)
+        avg_r = (total_r / len(closed)) if closed else 0.0
+        return {
+            "total": total,
+            "open": open_cnt,
+            "hit_tp": hit_tp,
+            "hit_sl": hit_sl,
+            "expired": expired,
+            "closed": len(closed),
+            "win_rate_pct": round(win_rate, 1),
+            "avg_r": round(avg_r, 3),
+            "total_r": round(total_r, 3),
+        }
+
     def get_table_counts(self) -> dict[str, int]:
         tables = [
             "market_snapshots",
@@ -590,6 +894,8 @@ class DuckDBStore:
             "backtest_runs",
             "equity_history",
             "agent_logs",
+            "kronos_predictions",
+            "kronos_shadow_trades",
         ]
         counts: dict[str, int] = {}
         with self._lock:
